@@ -1,150 +1,195 @@
-# 🛒 Full-Stack E-commerce Web Application
+# ShopEase 🛒
 
-## 🚀 Tech Stack
+A full-featured MERN e-commerce platform with buyer, seller, and admin roles — product catalog, cart and wishlist sync, Razorpay payments, returns and refunds, real-time buyer–seller chat, and rich analytics dashboards.
 
-* **Frontend:** React.js, TailwindCSS (or Bootstrap), Redux Toolkit
-* **Backend:** Node.js, Express.js
-* **Database:** MongoDB (with Mongoose)
-* **Authentication:** JWT, bcrypt, cookies
-* **Payments:** Stripe, PayPal
-* **Deployment:** Vercel (Frontend), Render/Heroku/DigitalOcean (Backend)
+**Live demo:** https://shopease.mohitpatel.org/
 
 ---
 
-## 📦 Project Structure & Roadmap
+## Features
 
-### ✅ Completed
+### Shopping
+- Product catalog with text search, category and price filters, sorting (price, popularity, newest), and pagination
+- Hierarchical, multi-parent category browsing
+- Product detail pages with image galleries, variants (per-option price adjustment and stock), reviews, and related products
+- Recently viewed products (localStorage) shown on the homepage
+- Cart and wishlist with backend sync for logged-in users and localStorage fallback for guests
 
-* [x] Project setup and configuration
-* [x] User model and authentication (register/login/logout)
-* [x] JWT and cookie integration
-* [x] Role-based access control (user, seller, admin)
-* [x] Soft delete for users
-* [x] Category model and API
-* [x] Product model and API
-* [x] Owner-only product update protection
-* [x] Cloudinary image uploads (single/multiple)
-* [x] Auto-delete old product images
+### Checkout & Orders
+- Multi-step checkout (Address → Payment → Review)
+- Address book with CRUD and default address
+- Razorpay online payments and Cash on Delivery
+- Order history with item-level status tracking and per-item cancellation
+- Invoice PDF download for paid orders (generated with pdfkit)
+- Transactional emails: order confirmation, shipping, delivery, cancellation (branded HTML templates via Nodemailer)
 
----
+### Returns & Refunds
+- Return requests with a 7-day window and reason capture
+- Seller approve/reject flow with auto Razorpay refund and stock restoration on approval
+- Return status tracking on order details (Pending / Approved / Rejected / Refunded)
 
-## 👥 User (Customer) Features
+### Reviews
+- One review per user per product, star ratings, pagination and sorting
+- Auto-calculated average rating on products
 
-### Authentication
+### Seller
+- Public seller application form (`/sell-on-shopease`) with admin review and auto role upgrade on approval
+- Seller dashboard: revenue chart, order status breakdown, top products, low-stock alerts
+- Per-item order status management and seller transactions
+- Inventory management with bulk stock updates
+- CSV bulk product upload with validation, category resolution, and error reporting
 
-* [x] Register
-* [x] Login
-* [ ] Forgot/Reset Password
+### Admin
+- Dashboard with stats and time filters (today / month / year / all), revenue and user-growth charts
+- User, product, category, and seller-application management
 
-### Profile
+### Chat
+- Real-time buyer–seller chat with Socket.io: conversations, unread counts, typing indicators
 
-* [ ] Update profile info
-* [ ] Address book
-* [ ] Payment methods
-
-### Browsing & Search
-
-* [ ] Homepage display
-* [x] Category browsing
-* [ ] Filters (price, brand, rating)
-* [ ] Search with suggestions
-
-### Product Detail Page
-
-* [x] Product images
-* [x] Description, stock, reviews (in progress)
-
-### Cart & Wishlist
-
-* [ ] Add/Remove from cart
-* [ ] Update quantity
-* [ ] Wishlist management
-
-### Checkout
-
-* [ ] Shipping address
-* [ ] Shipping method
-* [ ] Payment integration
-* [ ] Order confirmation
-
-### Orders
-
-* [ ] View order history
-* [ ] Order details
-* [ ] Track orders
-* [ ] Cancel/return order
-
-### Notifications
-
-* [ ] Email/SMS/Popup updates
+### Auth & Security
+- JWT + httpOnly cookie authentication, bcrypt password hashing
+- Email verification on registration and OTP-based password reset
+- Role-based access control (User / Seller / Admin / SuperAdmin)
+- Helmet security headers and rate limiting on auth/OTP endpoints
 
 ---
 
-## 🛒 Admin (Store Owner) Features
+## Tech Stack
 
-### Authentication
-
-* [x] Admin login/logout
-
-### Dashboard
-
-* [ ] Sales, orders, stock overview
-
-### Product Management
-
-* [x] Add/Edit/Delete products
-* [x] Category management
-* [ ] Bulk upload
-* [x] Price & stock control
-
-### Order Management
-
-* [ ] View/update orders
-* [ ] Refunds/returns
-
-### Customer Management
-
-* [x] View users and orders
-
-### Reports & Analytics
-
-* [ ] Sales reports
-* [ ] Inventory status
-* [ ] Activity logs
-
-### Discounts & Promotions
-
-* [ ] Create/manage discount codes
-* [ ] Schedule campaigns
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, Vite, Redux Toolkit, React Router 7, Tailwind CSS 4, Material UI, Framer Motion, Recharts, React Hook Form, Axios, Socket.io Client |
+| Backend | Node.js, Express 5, Socket.io, Multer + Cloudinary (image uploads), Nodemailer, pdfkit |
+| Database | MongoDB with Mongoose |
+| Payments | Razorpay (orders + refunds) |
+| Auth | JWT, bcrypt, httpOnly cookies |
+| Security | Helmet, express-rate-limit, CORS |
 
 ---
 
-## 🔒 Common Features
+## Project Structure
 
-* [ ] SEO & performance optimization
-* [x] JWT-based role access
-* [x] Rate limiting & validation (partially in progress)
-* [x] Centralized error handling
-* [ ] Logging (winston/morgan)
-* [ ] Testing: Jest, Cypress/Playwright
-* [x] Responsive UI (in progress)
+```
+e-com-shop/
+├── backend/
+│   ├── config/          # DB, Cloudinary, Razorpay, Socket.io setup
+│   ├── controllers/     # Route handlers (products, orders, cart, chat, ...)
+│   ├── middleware/      # Auth guard, upload handling
+│   ├── models/          # Mongoose schemas (User, Product, Order, ...)
+│   ├── routes/          # Express routers
+│   ├── utils/           # Email templates, mailer, helpers
+│   ├── app.js           # Express app + route mounting
+│   └── server.js        # HTTP + Socket.io server entry
+├── frontend/
+│   ├── src/
+│   │   ├── app/         # Redux store
+│   │   ├── components/  # Reusable UI (products, chat, checkout, ...)
+│   │   ├── features/    # Redux slices + API services per domain
+│   │   ├── pages/       # Route pages (Home, Cart, Admin, Seller, ...)
+│   │   ├── layouts/     # Page layouts
+│   │   └── routes/      # Route definitions
+│   └── vite.config.js
+├── .env.example
+└── package.json         # Root scripts (dev runs server + client)
+```
 
 ---
 
-## 📅 Roadmap
+## Getting Started
 
-1. Project setup ✅
-2. Auth system (User/Admin) ✅
-3. Core user features (Categories/Products - in progress)
-4. Admin dashboard (basic done, continue)
-5. Payment gateway
-6. Order/stock flow
-7. Notifications
-8. Testing
-9. Deployment & Monitoring
+### Prerequisites
+- Node.js 18+
+- MongoDB (local or Atlas)
+- Cloudinary account (image hosting)
+- Razorpay account (payments)
+- SMTP credentials (e.g. Gmail app password) for emails
+
+### Installation
+
+```bash
+git clone https://github.com/moohiit/e-com-shop.git
+cd e-com-shop
+
+# Install backend + frontend dependencies
+npm install
+npm install --prefix frontend
+```
+
+### Environment Variables
+
+Create a `.env` file in the project root (see `.env.example`):
+
+```env
+PORT=5000
+NODE_ENV=development
+CLIENT_URL=http://localhost:5173
+MONGO_URI=your_mongodb_uri
+JWT_SECRET=your_jwt_secret
+
+CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
+CLOUDINARY_API_KEY=your_cloudinary_api_key
+CLOUDINARY_API_SECRET=your_cloudinary_api_secret
+CLOUDINARY_URL=your_cloudinary_url
+
+RAZORPAY_KEY_ID=your_razorpay_key_id
+RAZORPAY_KEY_SECRET=your_razorpay_key_secret
+
+EMAIL_USER=your_email
+EMAIL_PASS=your_email_app_password
+CONTACT_EMAIL=your_contact_email
+```
+
+And `frontend/.env` (see `frontend/.env.example`):
+
+```env
+VITE_BACKEND_URL=http://localhost:5000
+VITE_RAZORPAY_KEY_ID=your_razorpay_key_id
+```
+
+### Run
+
+```bash
+# Development: backend (nodemon) + frontend (Vite) together
+npm run dev
+
+# Production build
+npm run build
+npm start
+```
+
+Frontend runs at `http://localhost:5173`, API at `http://localhost:5000`.
 
 ---
 
-## 📁 Notes
+## API Overview
 
-This project is a full-featured e-commerce platform designed for both customers and store administrators, with a strong focus on performance, security, and user experience. Progress will be tracked and updated continuously as development proceeds.
+All endpoints are prefixed with `/api`.
+
+| Group | Base Path | Purpose |
+|---|---|---|
+| Auth | `/api/auth` | Register, login, logout, email verification, OTP password reset (rate-limited) |
+| Users | `/api/user` | Profile management |
+| Products | `/api/product` | CRUD, search/filter/sort, variants, low-stock, bulk stock, CSV bulk upload |
+| Categories | `/api/category` | Hierarchical category management |
+| Cart | `/api/cart` | Get, add, update, remove, clear, sync |
+| Wishlist | `/api/wishlist` | Add, remove, list, clear |
+| Addresses | `/api/addresses` | Address book CRUD + default |
+| Orders | `/api/orders` | Create (Razorpay/COD), history, details, cancel items, invoice PDF |
+| Seller Orders | `/api/seller-orders` | Per-item status management for sellers |
+| Transactions | `/api/transactions` | Payment and seller transaction records |
+| Reviews | `/api/reviews` | Review CRUD with pagination and sorting |
+| Returns | `/api/returns` | Return requests, approval, refunds |
+| Seller Applications | `/api/seller-applications` | Apply, review, approve/reject |
+| Chat | `/api/chat` | Conversations, messages, unread counts (plus Socket.io events) |
+| Uploads | `/api/upload` | Cloudinary image uploads |
+| Admin | `/api/admin` | Stats, user/product/category management |
+
+A detailed feature checklist lives in [FEATURES.md](FEATURES.md).
+
+---
+
+## Author
+
+**Mohit Patel** — https://mohitpatel.org · GitHub [@moohiit](https://github.com/moohiit)
+
+Live demo: https://shopease.mohitpatel.org/
