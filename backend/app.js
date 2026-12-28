@@ -2,10 +2,24 @@ import express, { urlencoded } from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
+import mongoose from 'mongoose';
 import { stripMongoOperators } from './utils/validate.js';
 
 const app = express();
+
+// On Render the app sits behind one proxy. Trusting it makes req.ip the
+// visitor's address instead of the proxy's, which the rate limiters below
+// depend on: without it every visitor would share one allowance.
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
+
+// Keep-alive target: answered before any other middleware, touches nothing.
+// A pinger calls it every ten minutes so the free instance stays awake.
+app.get('/healthz', (req, res) => {
+  res.type('text/plain').send('ok');
+});
 
 // The built frontend is served by this same app, so these headers decide what
 // its pages may load. Helmet's defaults allow only this site's own files,
@@ -16,8 +30,10 @@ app.use(
     contentSecurityPolicy: {
       useDefaults: true,
       directives: {
-        // blob: is the preview shown before an image is uploaded
-        'img-src': ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com', 'https://avatars.githubusercontent.com', RAZORPAY],
+        // blob: is the preview shown before an image is uploaded.
+        // images.unsplash.com serves the sample catalogue's photos until they
+        // have been copied to Cloudinary (see demo/world.js).
+        'img-src': ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com', 'https://images.unsplash.com', RAZORPAY],
         'script-src': ["'self'", 'https://checkout.razorpay.com'],
         'frame-src': ["'self'", RAZORPAY],
         // wss: is the chat socket; 'self' alone does not cover it in every browser
@@ -57,8 +73,51 @@ const otpLimiter = rateLimit({
   message: { success: false, message: "Too many OTP requests. Try again later." },
 });
 
+// Each demo login rebuilds the sample data, so it gets a budget of its own.
+const demoLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 20,
+  skip: skipInTests,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Too many demo sessions started. Try again in a few minutes." },
+});
+// Every contact message is an email sent on the site's quota.
+const contactLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  skip: skipInTests,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Too many messages. Try again later." },
+});
+
+// Reports whether the database answers. 503 tells an uptime monitor that the
+// site is up but cannot serve data.
+app.get('/api/health', async (req, res) => {
+  let database = false;
+  try {
+    if (mongoose.connection.readyState === 1) {
+      await Promise.race([
+        mongoose.connection.db.admin().ping(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
+      ]);
+      database = true;
+    }
+  } catch {
+    database = false;
+  }
+  res.status(database ? 200 : 503).json({
+    status: database ? 'ok' : 'unavailable',
+    database: database ? 'connected' : 'disconnected',
+    uptime: Math.round(process.uptime()),
+  });
+});
+
 // Import and use the auth routes (with brute-force protection)
 import authRoutes from './routes/authRoutes.js';
+app.use('/api/auth/demo', demoLimiter);
+app.use('/api/auth/contact', contactLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/forgot-password', otpLimiter);

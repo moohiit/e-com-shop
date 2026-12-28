@@ -1,10 +1,11 @@
-import dotenv from 'dotenv';
+// Environment first: app.js reads process.env while it is being imported, and
+// imports run before any other code in this file.
+import 'dotenv/config';
 import http from 'http';
 import app from './app.js';
 import connectDB from './config/db.js';
 import { setupSocket } from './config/socket.js';
 
-dotenv.config();
 
 const PORT = process.env.PORT || 5000;
 
