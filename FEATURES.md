@@ -1,6 +1,6 @@
 # E-Commerce Shop - Feature Tracker
 
-> Last updated: 2026-03-25 | Sprint 8 completed (ALL SPRINTS DONE)
+> Last updated: 2026-12-28 | Sprints 1-8 done except the items marked "not built" below; demo accounts, hosted email and API tests added
 
 ---
 
@@ -10,11 +10,11 @@
 - [x] User Registration with Email Verification
 - [x] Login / Logout (User, Seller, Admin)
 - [x] Forgot Password (OTP-based) + Reset Password
-- [x] Role-Based Access Control (User / Seller / Admin / SuperAdmin)
+- [x] Role-Based Access Control (User / Seller / Admin). Sign-up can only create a user or a seller
 - [x] JWT + Cookie Authentication
 
 ### Product Management
-- [x] Product CRUD (create, edit, soft-delete, toggle active)
+- [x] Product CRUD (create, edit, delete, toggle active). Delete is permanent; "toggle active" is the way to hide a product without losing it
 - [x] Category Management (hierarchical, multi-parent)
 - [x] Cloudinary Image Upload (single & multiple)
 - [x] Auto-generated slug from product name
@@ -22,7 +22,7 @@
 - [x] Stock management
 
 ### Browsing & Discovery
-- [x] Product Search (name + description text search)
+- [x] Product Search (by product name)
 - [x] Filtering by category, price range
 - [x] Sorting (price asc/desc, popularity, newest)
 - [x] Pagination
@@ -104,7 +104,7 @@
 ### Product Variants, Bulk Upload & Discovery (Sprint 7)
 - [x] Product variants schema (name/options with priceAdjustment and stock per option)
 - [x] Variant selection UI on product detail page with price adjustment display
-- [x] Variant-aware add-to-cart (selectedVariants passed to cart)
+- [ ] Variant-aware cart and checkout: **not built**. The option picked on the product page is not kept in the cart, the order or the price, and option stock is not reduced
 - [x] CSV bulk upload endpoint with validation and category name resolution
 - [x] Bulk upload UI with template download, results display, error reporting
 - [x] Recently viewed products tracked in localStorage, shown on homepage
@@ -117,11 +117,20 @@
 - [x] Chat UI: conversation list, chat window with auto-scroll, typing indicator
 - [x] "Chat with Seller" button on product detail page
 - [x] Accessible at `/chat` for users, sellers, and admins
-- [x] Dockerfile + docker-compose (app + MongoDB)
-- [x] GitHub Actions CI pipeline (install, build, lint)
+- [ ] Dockerfile + docker-compose: **not built** (the site runs as one Render web service)
+- [x] GitHub Actions CI pipeline (API tests, frontend lint, frontend build)
+
+### Demo Accounts, Hosting & Tests (December 2026)
+- [x] One-click shopper, seller and admin demo accounts on the login page, with a sample catalogue (categories, products, reviews, orders in every state) created on first use
+- [x] Sample data is reset on every demo login; demo accounts are restricted (no profile or password changes, no public text, read-only admin) and never see real customers' personal details
+- [x] Razorpay test card and test UPI ID shown at the payment step while test keys are in use
+- [x] Email through the Resend HTTPS API when hosted (Render blocks SMTP), SMTP fallback for local development
+- [x] Health routes (`/healthz`, `/api/health`) and an optional keep-alive loop
+- [x] Open Graph / Twitter share tags, share image and favicon
+- [x] Backend API tests (Vitest + Supertest + in-memory MongoDB)
 
 ### Other
-- [x] Contact Form with Email (Nodemailer)
+- [x] Contact Form with Email
 - [x] Dark Mode
 - [x] Responsive Design
 - [x] RTK Query API caching
@@ -152,7 +161,7 @@
 
 ### Completed Lower Priority
 
-- [x] ~~**14. Product Variants**~~ — Sprint 7
+- [ ] **14. Product Variants** — Sprint 7 built the schema and the picker on the product page only (see above)
 - [x] ~~**15. Bulk Product Upload (CSV)**~~ — Sprint 7
 - [x] ~~**16. Recently Viewed Products**~~ — Sprint 7
 - [x] ~~**17. Related/Recommended Products**~~ — Sprint 7
@@ -160,8 +169,8 @@
 ### All Features Complete
 
 - [x] ~~**18. Live Chat / Customer Support**~~ — Sprint 8
-- [x] ~~**20. Deployment Setup (Docker + CI/CD)**~~ — Sprint 8
-- [ ] **19. Unit & E2E Tests** — Deferred (can be added incrementally)
+- [x] ~~**20. Deployment Setup (CI/CD)**~~ — Sprint 8 (Docker was planned and not built)
+- [x] **19. Tests** — backend API tests added December 2026; frontend component tests and end-to-end tests are not built
 
 ---
 
@@ -170,9 +179,8 @@
 | Category         | Count |
 |------------------|-------|
 | Completed        | 38 features |
-| Partially Done   | 0 features  |
-| Remaining        | 1 (tests)   |
-| **Overall**      | **~98% complete** |
+| Partially Done   | 2 (product variants stop at the product page; seller earnings have an API and no page) |
+| Not built        | Docker setup, frontend and end-to-end tests, admin pages for orders, returns and payments |
 
 ---
 

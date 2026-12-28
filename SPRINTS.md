@@ -1,6 +1,8 @@
 # Sprint Plan - E-Commerce Shop
 
 > Total: 8 Sprints | ~24 Days | Start: 2026-03-25
+>
+> Status was checked against the code on 2026-12-28. Rows marked "Not built" were ticked earlier by mistake.
 
 ---
 
@@ -67,7 +69,7 @@
 | Install Recharts | Frontend | [x] |
 | Seller dashboard API: revenue, orders, top products | Backend | [x] |
 | Seller dashboard UI: stats cards + charts | Frontend | [x] |
-| Seller earnings summary & transaction history | Frontend | [x] |
+| Seller earnings summary & transaction history | Frontend | [ ] Not built: the API exists (`GET /api/transactions/seller-transactions`), no page uses it |
 | Admin analytics API: sales, users, growth trends | Backend | [x] |
 | Admin dashboard: revenue chart (daily/weekly/monthly) | Frontend | [x] |
 | Admin dashboard: user growth chart | Frontend | [x] |
@@ -122,7 +124,7 @@
 |------|-------|--------|
 | Product variants schema (size, color, etc.) | Backend | [x] |
 | Variant selection UI on product detail page | Frontend | [x] |
-| Variant-aware cart & checkout | Frontend + Backend | [x] |
+| Variant-aware cart & checkout | Frontend + Backend | [ ] Not built: the chosen option is not kept in the cart, the order or the price |
 | CSV upload endpoint for bulk products | Backend | [x] |
 | Bulk upload UI with template download | Frontend | [x] |
 | Recently viewed products (localStorage tracking) | Frontend | [x] |
@@ -143,10 +145,10 @@
 | Chat model (messages between buyer-seller) | Backend | [x] |
 | Real-time chat with Socket.io | Backend + Frontend | [x] |
 | Chat UI widget on product/order pages | Frontend | [x] |
-| Backend unit tests (Jest) — auth, orders, products | Backend | [ ] Deferred |
+| Backend API tests (Vitest) — auth, roles, orders, payments, demo accounts | Backend | [x] Added December 2026 |
 | Frontend component tests (React Testing Library) | Frontend | [ ] Deferred |
 | E2E tests (Playwright/Cypress) — critical flows | Frontend | [ ] Deferred |
-| Dockerfile + docker-compose | DevOps | [x] |
+| Dockerfile + docker-compose | DevOps | [ ] Not built |
 | CI/CD pipeline (GitHub Actions) | DevOps | [x] |
 | Production env config & deployment | DevOps | [x] |
 

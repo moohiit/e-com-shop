@@ -1,195 +1,225 @@
-# ShopEase 🛒
+# ShopEase
 
-A full-featured MERN e-commerce platform with buyer, seller, and admin roles — product catalog, cart and wishlist sync, Razorpay payments, returns and refunds, real-time buyer–seller chat, and rich analytics dashboards.
+A multi-vendor marketplace built with the MERN stack: a storefront for shoppers, a panel for sellers and a panel for admins, with Razorpay and cash-on-delivery checkout, returns and refunds, reviews, buyer–seller chat and sales dashboards.
 
-**Live demo:** https://shopease.mohitpatel.org/
+**Live:** https://shopease.mohitpatel.org
 
----
+ShopEase is a portfolio project, not a real shop. The products are samples, online payments run in Razorpay's test mode, and nothing is shipped.
+
+## Try it
+
+No sign-up is needed. The [login page](https://shopease.mohitpatel.org/auth/login) has three buttons, each of which signs you in to a shared sample account:
+
+| Button | What you get |
+|---|---|
+| **Shopper demo** | A shopper with a saved address, a wishlist and five orders in different states (processing, shipped, delivered, cancelled, and one with a return open). Browse, fill a cart, check out, cancel an item, ask for a return. |
+| **Seller demo** | The seller who owns the sample catalogue: sales dashboard, products, stock, orders to ship and a return to answer. You can add products of your own; they stay hidden from the storefront. |
+| **Admin demo** | The admin panel: store-wide dashboard, users, products, categories and seller applications. Read-only. |
+
+Things to know while you are in a demo account:
+
+- **Paying.** Choose "Pay Online" at checkout and use Razorpay's test card `4100 2800 0000 1007` (any future expiry date, any CVV) or the UPI ID `success@razorpay`. The payment step shows these too. No money moves.
+- **Changes do not last.** Each demo login puts the sample data back the way it started, so what you do is wiped when the next visitor arrives.
+- **Some things are switched off.** The sample accounts cannot change their profile or password, post reviews or change the sample catalogue, and the demo admin cannot change anything. Create a free account to try those.
+- **Real customers stay private.** If somebody has signed up and ordered, the demo seller and demo admin see their orders with names, emails, phone numbers and addresses hidden.
+
+| The shop | Seller panel | Admin panel |
+|---|---|---|
+| ![Product listing with filters](docs/screenshots/shop.jpg) | ![Seller dashboard with revenue and order status](docs/screenshots/seller-dashboard.jpg) | ![Admin dashboard with users, products and revenue](docs/screenshots/admin-dashboard.jpg) |
+
+The pictures show the three demo accounts and the sample catalogue.
 
 ## Features
 
 ### Shopping
-- Product catalog with text search, category and price filters, sorting (price, popularity, newest), and pagination
-- Hierarchical, multi-parent category browsing
-- Product detail pages with image galleries, variants (per-option price adjustment and stock), reviews, and related products
-- Recently viewed products (localStorage) shown on the homepage
-- Cart and wishlist with backend sync for logged-in users and localStorage fallback for guests
+- Catalogue with search by name, category and price filters, sorting (price, rating, newest) and pagination
+- Category tree with parent and child categories
+- Product pages with reviews, ratings and related products; recently viewed products on the home page
+- Cart and wishlist, kept in the browser for guests and synced to the account when signed in
 
-### Checkout & Orders
-- Multi-step checkout (Address → Payment → Review)
-- Address book with CRUD and default address
-- Razorpay online payments and Cash on Delivery
-- Order history with item-level status tracking and per-item cancellation
-- Invoice PDF download for paid orders (generated with pdfkit)
-- Transactional emails: order confirmation, shipping, delivery, cancellation (branded HTML templates via Nodemailer)
+### Checkout and orders
+- Three-step checkout: address, payment, review
+- Address book with a default address
+- Razorpay online payment and cash on delivery. Prices, tax, the delivery fee and the amount charged are all worked out on the server
+- Order history with a status per item, cancelling single items, and a PDF invoice
+- Emails for order confirmation, shipping, delivery and cancellation
 
-### Returns & Refunds
-- Return requests with a 7-day window and reason capture
-- Seller approve/reject flow with auto Razorpay refund and stock restoration on approval
-- Return status tracking on order details (Pending / Approved / Rejected / Refunded)
+### Returns and refunds
+- Return request within 7 days of delivery
+- The seller approves or rejects; approval refunds through Razorpay and puts the stock back
+- Cancelling a paid item refunds it automatically
 
-### Reviews
-- One review per user per product, star ratings, pagination and sorting
-- Auto-calculated average rating on products
+### Sellers
+- Seller application with admin review; approval upgrades the account
+- Dashboard with revenue chart, order status breakdown, top products and low-stock alerts
+- Product management, stock updates in bulk, CSV product upload
+- Order handling per item (processing, shipped, delivered, cancelled) and return requests
 
-### Seller
-- Public seller application form (`/sell-on-shopease`) with admin review and auto role upgrade on approval
-- Seller dashboard: revenue chart, order status breakdown, top products, low-stock alerts
-- Per-item order status management and seller transactions
-- Inventory management with bulk stock updates
-- CSV bulk product upload with validation, category resolution, and error reporting
-
-### Admin
-- Dashboard with stats and time filters (today / month / year / all), revenue and user-growth charts
-- User, product, category, and seller-application management
+### Admins
+- Dashboard with totals for today, this month, this year and all time, revenue and sign-up charts
+- Users, products, categories and seller applications
 
 ### Chat
-- Real-time buyer–seller chat with Socket.io: conversations, unread counts, typing indicators
+- Buyer–seller chat over Socket.IO with unread counts and typing indicators
 
-### Auth & Security
-- JWT + httpOnly cookie authentication, bcrypt password hashing
-- Email verification on registration and OTP-based password reset
-- Role-based access control (User / Seller / Admin / SuperAdmin)
-- Helmet security headers and rate limiting on auth/OTP endpoints
+### Accounts and security
+- Email verification on sign-up, password reset with an emailed one-time code (stored hashed)
+- JWT sessions in an httpOnly cookie, bcrypt password hashing
+- Roles: shopper, seller, admin. Sign-up can never create an admin
+- Helmet security headers with a Content-Security-Policy, rate limits on login, sign-up, password reset, uploads, the contact form and demo logins
 
----
+### Not built (yet)
+- Product variants can be defined in the data model and picked on the product page, but the choice is not carried into the cart, the order or the price.
+- The admin panel has no pages for orders, returns or payments, and sellers have no earnings page. The API endpoints exist; no screen uses them.
+- No coupon codes, no notifications other than email, no Docker setup.
 
-## Tech Stack
+## Tech stack
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React 19, Vite, Redux Toolkit, React Router 7, Tailwind CSS 4, Material UI, Framer Motion, Recharts, React Hook Form, Axios, Socket.io Client |
-| Backend | Node.js, Express 5, Socket.io, Multer + Cloudinary (image uploads), Nodemailer, pdfkit |
-| Database | MongoDB with Mongoose |
-| Payments | Razorpay (orders + refunds) |
-| Auth | JWT, bcrypt, httpOnly cookies |
-| Security | Helmet, express-rate-limit, CORS |
+| Frontend | React 19.1, Vite 6.4, Redux Toolkit 2.8 with RTK Query, React Router 7, Tailwind CSS 4.1, Framer Motion 12, Recharts 3.8, React Hook Form 7, Socket.IO client 4.8 |
+| Backend | Node.js 20, Express 5.1, Mongoose 8, Socket.IO 4.8, Multer 2 with Cloudinary, pdfkit 0.18 |
+| Database | MongoDB (Atlas in production) |
+| Payments | Razorpay SDK 2.9 (orders and refunds), test mode |
+| Email | Resend HTTPS API in production, SMTP through Nodemailer 7 in development |
+| Security | Helmet 8, express-rate-limit 8, JSON Web Tokens, bcrypt 6 |
+| Tests and CI | Vitest 4, Supertest 7, mongodb-memory-server 12, ESLint 9, GitHub Actions |
+| Hosting | One Render web service serves the API and the built frontend, behind Cloudflare |
 
----
-
-## Project Structure
+## Project structure
 
 ```
 e-com-shop/
 ├── backend/
-│   ├── config/          # DB, Cloudinary, Razorpay, Socket.io setup
-│   ├── controllers/     # Route handlers (products, orders, cart, chat, ...)
-│   ├── middleware/      # Auth guard, upload handling
-│   ├── models/          # Mongoose schemas (User, Product, Order, ...)
+│   ├── config/          # Database, Cloudinary, Razorpay, Socket.IO
+│   ├── controllers/     # Route handlers
+│   ├── demo/            # Demo accounts: sample catalogue, reset, access rules
+│   ├── middleware/      # Sign-in check, uploads
+│   ├── models/          # Mongoose schemas
 │   ├── routes/          # Express routers
-│   ├── utils/           # Email templates, mailer, helpers
-│   ├── app.js           # Express app + route mounting
-│   └── server.js        # HTTP + Socket.io server entry
+│   ├── tests/           # API tests
+│   ├── utils/           # Pricing, order placement, email, validation
+│   ├── app.js           # Express app: security headers, limits, routes
+│   ├── server.js        # Development entry (API only)
+│   └── index.js         # Production entry (API + built frontend)
 ├── frontend/
-│   ├── src/
-│   │   ├── app/         # Redux store
-│   │   ├── components/  # Reusable UI (products, chat, checkout, ...)
-│   │   ├── features/    # Redux slices + API services per domain
-│   │   ├── pages/       # Route pages (Home, Cart, Admin, Seller, ...)
-│   │   ├── layouts/     # Page layouts
-│   │   └── routes/      # Route definitions
-│   └── vite.config.js
+│   ├── public/          # Favicon, share image, placeholder image
+│   └── src/
+│       ├── components/  # Reusable UI
+│       ├── features/    # Redux slices and API services per area
+│       ├── layouts/     # Storefront, seller and admin layouts
+│       ├── pages/       # Route pages
+│       └── routes/      # Route definitions and guards
 ├── .env.example
-└── package.json         # Root scripts (dev runs server + client)
+└── package.json         # Root scripts
 ```
 
----
-
-## Getting Started
+## Getting started
 
 ### Prerequisites
-- Node.js 18+
-- MongoDB (local or Atlas)
-- Cloudinary account (image hosting)
-- Razorpay account (payments)
-- SMTP credentials (e.g. Gmail app password) for emails
+- Node.js 20 or newer
+- A MongoDB database (local or Atlas)
+- A Cloudinary account for images
+- A Razorpay account with test keys
+- An SMTP mailbox for development email (or a Resend API key)
 
-### Installation
+### Install
 
 ```bash
 git clone https://github.com/moohiit/e-com-shop.git
 cd e-com-shop
-
-# Install backend + frontend dependencies
 npm install
 npm install --prefix frontend
 ```
 
-### Environment Variables
+### Environment variables
 
-Create a `.env` file in the project root (see `.env.example`):
+Copy `.env.example` to `.env` in the project root and fill it in.
 
-```env
-PORT=5000
-NODE_ENV=development
-CLIENT_URL=http://localhost:5173
-MONGO_URI=your_mongodb_uri
-JWT_SECRET=your_jwt_secret
+| Variable | Needed | What it is |
+|---|---|---|
+| `NODE_ENV` | yes | `development` locally, `production` when hosted |
+| `PORT` | no | Port for the API. Default 5000 |
+| `CLIENT_URL` | yes | Address the site is served from. Used for CORS and for links in emails |
+| `MONGO_URI` | yes | MongoDB connection string |
+| `JWT_SECRET` | yes | Long random string that signs sessions |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | yes | Cloudinary credentials for image uploads |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | yes | Razorpay keys. Use test keys (`rzp_test_...`) |
+| `MAIL_FROM` | yes | Sender of every email, for example `ShopEase <support@yourdomain.com>` |
+| `CONTACT_EMAIL` | yes | Where contact-form messages are delivered |
+| `RESEND_API_KEY` | hosted | When set, email is sent through Resend's HTTPS API. `MAIL_FROM` must then be on a domain verified in Resend |
+| `SMTP_HOST`, `SMTP_PORT`, `EMAIL_USER`, `EMAIL_PASS` | local | SMTP mailbox, used when `RESEND_API_KEY` is empty |
+| `KEEP_ALIVE_URLS` | no | Comma-separated URLs to request every 10 minutes during the day, to keep a free Render instance awake |
 
-CLOUDINARY_CLOUD_NAME=your_cloudinary_cloud_name
-CLOUDINARY_API_KEY=your_cloudinary_api_key
-CLOUDINARY_API_SECRET=your_cloudinary_api_secret
-CLOUDINARY_URL=your_cloudinary_url
+The frontend has its own file, `frontend/.env` (see `frontend/.env.example`). Everything in it ends up in public JavaScript, so it must never hold a secret.
 
-RAZORPAY_KEY_ID=your_razorpay_key_id
-RAZORPAY_KEY_SECRET=your_razorpay_key_secret
+| Variable | What it is |
+|---|---|
+| `VITE_RAZORPAY_KEY_ID` | The Razorpay key id (the public half). With a test key the checkout shows Razorpay's test card and UPI ID |
+| `VITE_BACKEND_URL` | Development only: where the Vite dev server forwards `/api`. Default `http://localhost:5000` |
 
-EMAIL_USER=your_email
-EMAIL_PASS=your_email_app_password
-CONTACT_EMAIL=your_contact_email
-```
-
-And `frontend/.env` (see `frontend/.env.example`):
-
-```env
-VITE_BACKEND_URL=http://localhost:5000
-VITE_RAZORPAY_KEY_ID=your_razorpay_key_id
-```
+When hosting, set `VITE_RAZORPAY_KEY_ID` in the same environment as the server variables: the frontend build reads it from there.
 
 ### Run
 
 ```bash
-# Development: backend (nodemon) + frontend (Vite) together
+# Development: API (nodemon, port 5000) and frontend (Vite, port 5173) together
 npm run dev
 
-# Production build
+# Production: build the frontend, then serve it and the API from one process
 npm run build
 npm start
 ```
 
-Frontend runs at `http://localhost:5173`, API at `http://localhost:5000`.
+The demo accounts and the sample catalogue are created the first time somebody clicks a demo button; there is no seed command to run.
 
----
+## Tests and lint
 
-## API Overview
+```bash
+npm test                         # API tests
+npm run lint --prefix frontend   # ESLint for the frontend
+```
 
-All endpoints are prefixed with `/api`.
+The API tests run against an in-memory MongoDB, with email, Razorpay and Cloudinary replaced by stand-ins, so they need no accounts and touch nothing real. They cover sign-up, login and password reset, role and ownership checks, server-side pricing and payment verification, the demo accounts (creation, reset, every restriction, hidden drafts, masking of personal details), email sending and the health routes.
 
-| Group | Base Path | Purpose |
+GitHub Actions runs the tests, the frontend lint and the frontend build on every push and pull request to `main`.
+
+## Deploying on Render
+
+- Build command `npm run build`, start command `npm start`.
+- Set the variables from the tables above. Free Render services cannot use SMTP ports, so set `RESEND_API_KEY`.
+- `GET /healthz` answers `ok` without touching the database (use it for keep-alive pings). `GET /api/health` answers 503 when MongoDB is not reachable (use it for an uptime monitor).
+
+## API overview
+
+All endpoints are under `/api`.
+
+| Group | Base path | Purpose |
 |---|---|---|
-| Auth | `/api/auth` | Register, login, logout, email verification, OTP password reset (rate-limited) |
-| Users | `/api/user` | Profile management |
-| Products | `/api/product` | CRUD, search/filter/sort, variants, low-stock, bulk stock, CSV bulk upload |
-| Categories | `/api/category` | Hierarchical category management |
+| Auth | `/api/auth` | Sign-up, login, demo login, logout, email verification, password reset, contact form |
+| Users | `/api/user` | Own profile |
+| Products | `/api/product` | Catalogue, search and filters, seller and admin lists, stock, CSV upload |
+| Categories | `/api/category` | Category tree (changes are admin only) |
 | Cart | `/api/cart` | Get, add, update, remove, clear, sync |
 | Wishlist | `/api/wishlist` | Add, remove, list, clear |
-| Addresses | `/api/addresses` | Address book CRUD + default |
-| Orders | `/api/orders` | Create (Razorpay/COD), history, details, cancel items, invoice PDF |
-| Seller Orders | `/api/seller-orders` | Per-item status management for sellers |
-| Transactions | `/api/transactions` | Payment and seller transaction records |
-| Reviews | `/api/reviews` | Review CRUD with pagination and sorting |
+| Addresses | `/api/addresses` | Address book |
+| Orders | `/api/orders` | Cash-on-delivery orders, history, details, cancel items, invoice PDF |
+| Seller orders | `/api/seller-orders` | A seller's orders, status per item, dashboard figures |
+| Transactions | `/api/transactions` | Start and verify a Razorpay payment, payment records |
+| Reviews | `/api/reviews` | Reviews and ratings |
 | Returns | `/api/returns` | Return requests, approval, refunds |
-| Seller Applications | `/api/seller-applications` | Apply, review, approve/reject |
-| Chat | `/api/chat` | Conversations, messages, unread counts (plus Socket.io events) |
-| Uploads | `/api/upload` | Cloudinary image uploads |
-| Admin | `/api/admin` | Stats, user/product/category management |
+| Seller applications | `/api/seller-applications` | Apply, review |
+| Chat | `/api/chat` | Conversations and messages (plus Socket.IO events) |
+| Uploads | `/api/upload` | Image uploads to Cloudinary |
+| Admin | `/api/admin` | Dashboard figures and user management |
+| Health | `/healthz`, `/api/health` | Liveness and database check |
 
-A detailed feature checklist lives in [FEATURES.md](FEATURES.md).
+A feature checklist with what is and is not built is in [FEATURES.md](FEATURES.md).
 
----
+## Credits
+
+Sample product and category photos are from [Unsplash](https://unsplash.com), used under the [Unsplash License](https://unsplash.com/license). Brand names and product details in the sample catalogue are made up.
 
 ## Author
 
-**Mohit Patel** — https://mohitpatel.org · GitHub [@moohiit](https://github.com/moohiit)
-
-Live demo: https://shopease.mohitpatel.org/
+**Mohit Patel** · https://mohitpatel.org · GitHub [@moohiit](https://github.com/moohiit)
