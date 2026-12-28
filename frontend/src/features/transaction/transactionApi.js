@@ -2,7 +2,7 @@ import { apiSlice } from "../../services/apiSlice";
 
 export const transactionApiSlice = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
-    // New payment-first flow
+    // Payment-first flow: the server prices the cart, then creates the order once paid
     initiatePayment: builder.mutation({
       query: (data) => ({
         url: "/transactions/initiate",
@@ -17,28 +17,6 @@ export const transactionApiSlice = apiSlice.injectEndpoints({
         body: data,
       }),
       invalidatesTags: ["Order", "SellerOrder", "Transaction", "SellerTransaction", "MyOrder"],
-    }),
-    // Legacy flow (kept for retrying unpaid orders)
-    createTransaction: builder.mutation({
-      query: (data) => ({
-        url: "/transactions/create",
-        method: "POST",
-        body: data,
-      }),
-      invalidatesTags: ["Order", "SellerOrder"],
-    }),
-    verifyTransaction: builder.mutation({
-      query: (data) => ({
-        url: "/transactions/verify",
-        method: "POST",
-        body: data,
-      }),
-      invalidatesTags: [
-        "Order",
-        "SellerOrder",
-        "Transaction",
-        "SellerTransaction",
-      ],
     }),
     getTransactionById: builder.query({
       query: (id) => `/transactions/${id}`,
@@ -83,8 +61,6 @@ export const transactionApiSlice = apiSlice.injectEndpoints({
 export const {
   useInitiatePaymentMutation,
   useVerifyAndCreateOrderMutation,
-  useCreateTransactionMutation,
-  useVerifyTransactionMutation,
   useGetTransactionByIdQuery,
   useGetAllUserTransactionsQuery,
   useGetAllTransactionsQuery,

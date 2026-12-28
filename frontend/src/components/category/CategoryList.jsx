@@ -121,13 +121,15 @@ export default function CategoryList({ isAdmin = false }) {
             <th className="p-2 border-b dark:border-gray-600">Slug</th>
             <th className="p-2 border-b dark:border-gray-600">Parent</th>
             <th className="p-2 border-b dark:border-gray-600">Status</th>
-            <th className="p-2 border-b dark:border-gray-600">Actions</th>
+            {isAdmin && (
+              <th className="p-2 border-b dark:border-gray-600">Actions</th>
+            )}
           </tr>
         </thead>
         <tbody>
           {paginatedCategories.length === 0 ? (
             <tr>
-              <td colSpan="6" className="p-4 text-center text-gray-500 dark:text-gray-400">
+              <td colSpan={isAdmin ? 6 : 5} className="p-4 text-center text-gray-500 dark:text-gray-400">
                 {searchQuery ? "No categories found matching your search" : "No categories available"}
               </td>
             </tr>
@@ -174,7 +176,8 @@ export default function CategoryList({ isAdmin = false }) {
                   </span>
                 </td>
 
-                {/* Actions */}
+                {/* Actions: the server accepts category changes from admins only */}
+                {isAdmin && (
                 <td className="p-2 border-b dark:border-gray-700 align-middle">
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     <button
@@ -183,14 +186,12 @@ export default function CategoryList({ isAdmin = false }) {
                     >
                       Edit
                     </button>
-                    {isAdmin && (
-                      <button
-                        onClick={() => handleDelete(cat._id)}
-                        className="bg-red-100 text-red-700 px-2 py-1 rounded text-xs hover:bg-red-200 dark:bg-red-200 dark:text-red-900"
-                      >
-                        Delete
-                      </button>
-                    )}
+                    <button
+                      onClick={() => handleDelete(cat._id)}
+                      className="bg-red-100 text-red-700 px-2 py-1 rounded text-xs hover:bg-red-200 dark:bg-red-200 dark:text-red-900"
+                    >
+                      Delete
+                    </button>
                     <button
                       onClick={() => handleToggle(cat._id)}
                       className={`px-2 py-1 rounded text-xs font-semibold ${cat.isActive
@@ -202,6 +203,7 @@ export default function CategoryList({ isAdmin = false }) {
                     </button>
                   </div>
                 </td>
+                )}
               </tr>
             ))
           )}

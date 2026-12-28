@@ -57,6 +57,11 @@ const Login = () => {
       toast.success(response.message || "Logged in successfully!");
       navigate("/");
     } catch (err) {
+      // The server refuses the login of an unverified address: offer the resend.
+      if (err?.data?.code === "EMAIL_NOT_VERIFIED") {
+        setShowResend(true);
+        setResendEmail(data.email);
+      }
       const backendError = err?.data?.message || err?.message || "Login failed";
       toast.error(backendError);
     }

@@ -5,168 +5,57 @@ import User from "../models/User.js";
 import sendEmail from "../utils/sendEmail.js";
 import { orderConfirmationEmail, orderCancelledEmail } from "../utils/emailTemplates.js";
 import { processRefund } from "./refundController.js";
+import Address from "../models/Address.js";
+import { isObjectId } from "../utils/validate.js";
+import {
+  parseOrderItems,
+  priceOrderItems,
+  reserveStock,
+  releaseStock,
+} from "../utils/pricing.js";
+import { placeOrder, PAYMENT_COD } from "../utils/placeOrder.js";
 
-// Server-side shipping rule (single source of truth)
-const computeShipping = (itemsTotalAfterTax) => (itemsTotalAfterTax > 500 ? 0 : 50);
-
-// 🚀 Create Order with Seller Orders
+// 🚀 Create Order with Seller Orders (cash on delivery)
+// Online payments never come through here: they go through
+// /api/transactions/initiate and /verify-and-create, which only create an
+// order once Razorpay confirms the money.
 export const createOrder = async (req, res) => {
-  const stockAdjustments = [];
+  let reserved = [];
   try {
-    const {
-      orderItems,
-      shippingAddress,
-      paymentMethod,
-    } = req.body;
+    const parsed = parseOrderItems(req.body.orderItems);
+    if (parsed.error) {
+      return res.status(400).json({ success: false, message: parsed.error });
+    }
 
-    if (!orderItems || orderItems.length === 0) {
+    const { shippingAddress } = req.body;
+    const ownsAddress =
+      isObjectId(shippingAddress) &&
+      (await Address.exists({ _id: shippingAddress, user: req.user._id }));
+    if (!ownsAddress) {
       return res
         .status(400)
-        .json({ success: false, message: "No order items" });
+        .json({ success: false, message: "Choose one of your saved addresses" });
     }
 
-    // Server-side recompute of all monetary fields. Client-supplied prices are ignored.
-    let calculatedItemsPrice = 0;
-    let calculatedTotalDiscount = 0;
-    let calculatedTaxPrice = 0;
-    let calculatedItemsTotal = 0;
-    const normalizedItems = [];
-
-    for (const item of orderItems) {
-      const product = await Product.findById(item.product);
-      if (!product) {
-        return res
-          .status(404)
-          .json({ success: false, message: `Product not found` });
-      }
-
-      // Atomic conditional decrement to prevent oversell race
-      const reserved = await Product.findOneAndUpdate(
-        { _id: item.product, stock: { $gte: item.quantity } },
-        { $inc: { stock: -item.quantity } },
-        { new: true }
-      );
-      if (!reserved) {
-        return res.status(400).json({
-          success: false,
-          message: `Insufficient stock for: ${product.name}`,
-        });
-      }
-      stockAdjustments.push({ id: item.product, qty: item.quantity });
-
-      const basePrice = product.basePrice;
-      const discountAmount = product.discountAmount;
-      const taxAmount = product.taxAmount;
-      const finalPrice = product.finalPrice;
-
-      calculatedItemsPrice += basePrice * item.quantity;
-      calculatedTotalDiscount += discountAmount * item.quantity;
-      calculatedTaxPrice += taxAmount * item.quantity;
-      calculatedItemsTotal += finalPrice * item.quantity;
-
-      normalizedItems.push({
-        product: item.product,
-        name: product.name,
-        quantity: item.quantity,
-        price: finalPrice,
-        basePrice,
-        discountPercentage: product.discountPercentage,
-        discountAmount,
-        taxPercentage: product.taxPercentage,
-        taxAmount,
-        seller: product.seller,
-      });
+    // Every price, the shipping fee and the total come from the database.
+    const priced = await priceOrderItems(parsed.items);
+    if (priced.error) {
+      return res.status(priced.status).json({ success: false, message: priced.error });
     }
 
-    const shippingPrice = computeShipping(calculatedItemsTotal);
-    const calculatedTotalPrice = +(calculatedItemsTotal + shippingPrice).toFixed(2);
+    const stock = await reserveStock(priced.lines);
+    if (stock.error) {
+      return res.status(400).json({ success: false, message: stock.error });
+    }
+    reserved = stock.taken;
 
-    // Create Main Order
-    const order = new Order({
-      user: req.user._id,
-      orderItems: normalizedItems.map((item) => ({
-        ...item,
-        orderStatus: "Processing",
-        isCancelled: false,
-        isDelivered: false,
-      })),
+    const { order: createdOrder } = await placeOrder({
+      user: req.user,
+      priced,
       shippingAddress,
-      paymentMethod,
-      itemsPrice: +calculatedItemsPrice.toFixed(2),
-      totalDiscount: +calculatedTotalDiscount.toFixed(2),
-      shippingPrice,
-      taxPrice: +calculatedTaxPrice.toFixed(2),
-      totalPrice: calculatedTotalPrice,
+      paymentMethod: PAYMENT_COD,
     });
-
-    const createdOrder = await order.save();
-
-    // Create Seller Orders
-    const sellerGroups = {};
-    normalizedItems.forEach((item) => {
-      const key = item.seller.toString();
-      if (!sellerGroups[key]) {
-        sellerGroups[key] = [];
-      }
-      sellerGroups[key].push(item);
-    });
-
-    const sellerOrders = [];
-
-    for (const sellerId in sellerGroups) {
-      const sellerItems = sellerGroups[sellerId];
-      
-      const sellerItemsPrice = sellerItems.reduce(
-        (sum, item) => sum + item.basePrice * item.quantity,
-        0
-      );
-      
-      const sellerTotalDiscount = sellerItems.reduce(
-        (sum, item) => sum + item.discountAmount * item.quantity,
-        0
-      );
-      
-      const sellerTaxPrice = sellerItems.reduce(
-        (sum, item) => sum + item.taxAmount * item.quantity,
-        0
-      );
-      
-      const sellerTotalPrice = sellerItems.reduce(
-        (sum, item) => sum + item.price * item.quantity,
-        0
-      );
-
-      const sellerOrder = new SellerOrder({
-        order: createdOrder._id,
-        seller: sellerId,
-        user: req.user._id,
-        items: sellerItems.map((item) => ({
-          product: item.product,
-          name: item.name,
-          quantity: item.quantity,
-          price: item.price,
-          basePrice: item.basePrice,
-          discountPercentage: item.discountPercentage,
-          discountAmount: item.discountAmount,
-          taxPercentage: item.taxPercentage,
-          taxAmount: item.taxAmount,
-          orderStatus: "Processing",
-          isCancelled: false,
-          isDelivered: false,
-        })),
-        itemsPrice: sellerItemsPrice,
-        totalDiscount: sellerTotalDiscount,
-        taxPrice: sellerTaxPrice,
-        totalPrice: sellerTotalPrice,
-      });
-
-      const savedSellerOrder = await sellerOrder.save();
-      sellerOrders.push(savedSellerOrder._id);
-    }
-
-    // Link seller orders to main order
-    createdOrder.sellerOrders = sellerOrders;
-    await createdOrder.save();
+    reserved = [];
 
     // Send order confirmation email
     try {
@@ -186,14 +75,7 @@ export const createOrder = async (req, res) => {
     });
   } catch (error) {
     console.error("Order creation error:", error);
-    // Best-effort rollback of any stock we already decremented
-    for (const adj of stockAdjustments) {
-      try {
-        await Product.findByIdAndUpdate(adj.id, { $inc: { stock: adj.qty } });
-      } catch (rbErr) {
-        console.error("Stock rollback failed for", adj.id, rbErr.message);
-      }
-    }
+    await releaseStock(reserved);
     res.status(500).json({
       success: false,
       message: "Failed to create order",

@@ -3,12 +3,32 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
+import { stripMongoOperators } from './utils/validate.js';
 
 const app = express();
 
-app.use(helmet());
+// The built frontend is served by this same app, so these headers decide what
+// its pages may load. Helmet's defaults allow only this site's own files,
+// which blocked every product image (Cloudinary) and the Razorpay checkout.
+const RAZORPAY = 'https://*.razorpay.com';
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        // blob: is the preview shown before an image is uploaded
+        'img-src': ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com', 'https://avatars.githubusercontent.com', RAZORPAY],
+        'script-src': ["'self'", 'https://checkout.razorpay.com'],
+        'frame-src': ["'self'", RAZORPAY],
+        // wss: is the chat socket; 'self' alone does not cover it in every browser
+        'connect-src': ["'self'", 'wss:', RAZORPAY],
+      },
+    },
+  })
+);
 app.use(express.json({ limit: '1mb' }));
 app.use(urlencoded({ extended: true, limit: '1mb' }))
+app.use(stripMongoOperators);
 const corsOptions = {
   origin: [process.env.CLIENT_URL, 'http://localhost:5173'],
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
@@ -18,9 +38,12 @@ app.use(cors(corsOptions));
 app.use(cookieParser());
 
 // Rate limiters — protect auth/OTP from brute force and abuse
+// (switched off under NODE_ENV=test, where one process plays every user)
+const skipInTests = () => process.env.NODE_ENV === 'test';
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 min
   max: 20,
+  skip: skipInTests,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: "Too many auth attempts. Try again later." },
@@ -28,15 +51,12 @@ const authLimiter = rateLimit({
 const otpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
   max: 5,
+  skip: skipInTests,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: "Too many OTP requests. Try again later." },
 });
 
-app.use((err, req, res, next) => {
-  console.error(err.stack);
-  res.status(500).send('Something broke!');
-});
 // Import and use the auth routes (with brute-force protection)
 import authRoutes from './routes/authRoutes.js';
 app.use('/api/auth/login', authLimiter);
@@ -91,5 +111,22 @@ app.use('/api/seller-applications', sellerApplicationRoutes);
 // Import and use the chat routes
 import chatRoutes from './routes/chatRoutes.js';
 app.use('/api/chat', chatRoutes);
+
+// Unknown API paths answer in JSON, like the rest of the API.
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, message: 'Not found' });
+});
+
+// Last: anything a route threw. The details go to the log, never to the client.
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  console.error(err.stack || err);
+  if (res.headersSent) return;
+  const status = err.status >= 400 && err.status < 500 ? err.status : 500;
+  res.status(status).json({
+    success: false,
+    message: status === 500 ? 'Something went wrong. Please try again.' : 'Bad request',
+  });
+});
 
 export default app;

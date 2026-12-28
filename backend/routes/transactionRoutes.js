@@ -2,8 +2,6 @@ import express from "express";
 import {
   initiateRazorpayPayment,
   verifyAndCreateOrder,
-  createRazorpayOrder,
-  verifyRazorpayPayment,
   getTransactionById,
   getAllTransactions,
   getAllUserTransactions,
@@ -12,32 +10,30 @@ import {
   deleteTransaction,
   getSellerTransactions,
 } from "../controllers/transactionController.js";
-import { protect, isSellerOrAdmin } from "../middleware/authMiddleware.js";
+import { protect, isAdmin, isSellerOrAdmin } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
 // Protect all routes
 router.use(protect);
 
-// New payment-first flow (initiate payment → verify + create order)
+// Payment-first flow (initiate payment → verify + create order)
 router.route("/initiate").post(initiateRazorpayPayment);
 router.route("/verify-and-create").post(verifyAndCreateOrder);
 
-// Legacy flow (create order first → then pay)
-router.route("/create").post(createRazorpayOrder);
-router.route("/verify").post(verifyRazorpayPayment);
-
 // Static routes MUST be declared before /:id to prevent collisions
 router.route("/").get(getAllUserTransactions);
-router.route("/admin").get(isSellerOrAdmin, getAllTransactions);
+// A seller sees only their own payouts, at /seller-transactions.
+// Every buyer's payment, and changing or deleting one, is for admins only.
 router.route("/seller-transactions").get(isSellerOrAdmin, getSellerTransactions);
-router.route("/user/:userId").get(isSellerOrAdmin, getUserTransactions);
-router.route("/:id/status").put(isSellerOrAdmin, updateTransactionStatus);
+router.route("/admin").get(isAdmin, getAllTransactions);
+router.route("/user/:userId").get(isAdmin, getUserTransactions);
+router.route("/:id/status").put(isAdmin, updateTransactionStatus);
 
-// Combined GET + DELETE on /:id (avoids previous duplicate route block)
+// getTransactionById checks that the caller owns the transaction or is an admin
 router
   .route("/:id")
   .get(getTransactionById)
-  .delete(isSellerOrAdmin, deleteTransaction);
+  .delete(isAdmin, deleteTransaction);
 
 export default router;

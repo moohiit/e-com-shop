@@ -1,6 +1,50 @@
 import crypto from "crypto";
 import User from "../models/User.js";
 import sendEmail from "../utils/sendEmail.js";
+import { str, EMAIL_RE } from "../utils/validate.js";
+
+const MIN_PASSWORD_LENGTH = 6;
+const MAX_PASSWORD_LENGTH = 128;
+const MAX_OTP_ATTEMPTS = 5;
+
+const validPassword = (value) =>
+  typeof value === "string" &&
+  value.length >= MIN_PASSWORD_LENGTH &&
+  value.length <= MAX_PASSWORD_LENGTH;
+
+const escapeHtml = (text) =>
+  text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+const hashOtp = (otp) => crypto.createHash("sha256").update(otp).digest("hex");
+
+/**
+ * Returns the user when `otp` is the unexpired code that was emailed to
+ * `email`, otherwise null. Both values must be plain strings, so a JSON
+ * object can never stand in for the code. Five wrong tries cancel the code.
+ */
+const findUserByOtp = async (email, otp) => {
+  if (typeof email !== "string" || typeof otp !== "string" || !/^\d{6}$/.test(otp)) {
+    return null;
+  }
+
+  const user = await User.findOne({ email, otpExpires: { $gt: Date.now() } });
+  if (!user || typeof user.otp !== "string") return null;
+
+  const given = Buffer.from(hashOtp(otp));
+  const stored = Buffer.from(user.otp);
+  if (given.length === stored.length && crypto.timingSafeEqual(given, stored)) {
+    return user;
+  }
+
+  user.otpAttempts = (user.otpAttempts || 0) + 1;
+  if (user.otpAttempts >= MAX_OTP_ATTEMPTS) {
+    user.otp = undefined;
+    user.otpExpires = undefined;
+    user.otpAttempts = 0;
+  }
+  await user.save();
+  return null;
+};
 
 const setTokenCookie = (res, token) => {
   res.cookie("jwt", token, {
@@ -12,13 +56,30 @@ const setTokenCookie = (res, token) => {
 };
 
 export const registerUser = async (req, res) => {
-  const { name, email, password, role } = req.body;
+  const name = str(req.body.name, { max: 80 });
+  const email = str(req.body.email, { max: 254 });
+  const { password } = req.body;
 
   if (!name || !email || !password) {
     return res
       .status(400)
       .json({ success: false, message: "All fields are required." });
   }
+  if (!EMAIL_RE.test(email)) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Enter a valid email address." });
+  }
+  if (!validPassword(password)) {
+    return res.status(400).json({
+      success: false,
+      message: `Password must be ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters.`,
+    });
+  }
+
+  // Sign-up can only ever create a shopper or a seller. Admin accounts are
+  // never created through this route, whatever the request asks for.
+  const role = req.body.role === "seller" ? "seller" : "user";
 
   const userExists = await User.findOne({ email });
   if (userExists) {
@@ -55,7 +116,16 @@ export const registerUser = async (req, res) => {
     <p>This link will expire in 10 minutes.</p>
   `;
 
-  await sendEmail(user.email, "Verify Your Email", message);
+  // The account exists from here on. If the email cannot be sent, say so and
+  // let the person ask for it again, instead of failing a sign-up that a
+  // second try would then reject as "User already exists".
+  let emailSent = true;
+  try {
+    await sendEmail(user.email, "Verify Your Email", message);
+  } catch (error) {
+    emailSent = false;
+    console.error("Verification email failed:", error.message);
+  }
 
   return res.status(201).json({
     user: {
@@ -65,14 +135,17 @@ export const registerUser = async (req, res) => {
       role: user.role,
     },
     success: true,
-    message: "User registered. Verification email sent.",
+    emailSent,
+    message: emailSent
+      ? "User registered. Verification email sent."
+      : "Account created, but the verification email could not be sent. Use \"Resend verification\" on the login page.",
   });
 };
 
 export const loginUser = async (req, res) => {
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
     return res
       .status(400)
       .json({ success: false, message: "Email and password are required." });
@@ -94,6 +167,15 @@ export const loginUser = async (req, res) => {
     return res.status(404).json({
       success: false,
       message: "Your Account is deactivated. Please contact Customer Support ",
+    });
+  }
+  // No token for an unverified address. The password was already checked, so
+  // this tells only the account's owner that verification is still pending.
+  if (!user.isEmailVerified) {
+    return res.status(403).json({
+      success: false,
+      code: "EMAIL_NOT_VERIFIED",
+      message: "Email not verified. Please verify your email.",
     });
   }
   const token = user.getSignedJwtToken();
@@ -156,6 +238,10 @@ export const verifyEmail = async (req, res) => {
 export const resendVerificationEmail = async (req, res) => {
   const { email } = req.body;
 
+  if (typeof email !== "string" || !email) {
+    return res.status(400).json({ success: false, message: "Email is required." });
+  }
+
   const user = await User.findOne({ email });
 
   if (!user) {
@@ -191,7 +277,15 @@ export const resendVerificationEmail = async (req, res) => {
     <p>This link will expire in 10 minutes.</p>
   `;
 
-  await sendEmail(user.email, "Resend Email Verification", message);
+  try {
+    await sendEmail(user.email, "Resend Email Verification", message);
+  } catch (error) {
+    console.error("Verification email failed:", error.message);
+    return res.status(502).json({
+      success: false,
+      message: "The verification email could not be sent. Please try again later.",
+    });
+  }
 
   return res.status(200).json({
     success: true,
@@ -200,19 +294,27 @@ export const resendVerificationEmail = async (req, res) => {
 };
 
 export const contactFormSubmission = async (req, res) => {
-  const { name, email, subject, message } = req.body;
+  const name = str(req.body.name, { max: 80 });
+  const email = str(req.body.email, { max: 254 });
+  const subject = str(req.body.subject, { max: 150 });
+  const message = str(req.body.message, { max: 5000 });
 
   if (!name || !email || !subject || !message) {
     return res
       .status(400)
       .json({ success: false, message: "All fields are required." });
   }
+  if (!EMAIL_RE.test(email)) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Enter a valid email address." });
+  }
 
   try {
     await sendEmail(
       process.env.CONTACT_EMAIL,
-      `Contact Form: ${subject}`,
-      `<p>From: <strong>${name}</strong> (${email})</p><p>${message}</p>`
+      `Contact Form: ${subject.replace(/[\r\n]+/g, " ")}`,
+      `<p>From: <strong>${escapeHtml(name)}</strong> (${escapeHtml(email)})</p><p>${escapeHtml(message)}</p>`
     );
 
     return res
@@ -230,7 +332,7 @@ export const sendOtp = async (req, res) => {
   const { email } = req.body;
 
   try {
-    if (!email) {
+    if (typeof email !== "string" || !email) {
       return res
         .status(400)
         .json({ success: false, message: "Email is required." });
@@ -246,8 +348,10 @@ export const sendOtp = async (req, res) => {
 
     // Cryptographically random 6-digit OTP
     const otp = crypto.randomInt(100000, 1000000).toString();
-    user.otp = otp;
+    // Only a hash is stored: reading the database does not reveal the code.
+    user.otp = hashOtp(otp);
     user.otpExpires = Date.now() + 10 * 60 * 1000;
+    user.otpAttempts = 0;
 
     await user.save();
 
@@ -282,11 +386,7 @@ export const verifyOtp = async (req, res) => {
         .json({ success: false, message: "Email and OTP are required." });
     }
 
-    const user = await User.findOne({
-      email,
-      otp,
-      otpExpires: { $gt: Date.now() },
-    });
+    const user = await findUserByOtp(email, otp);
 
     if (!user) {
       return res
@@ -317,11 +417,14 @@ export const resetPassword = async (req, res) => {
         .json({ success: false, message: "All fields are required." });
     }
 
-    const user = await User.findOne({
-      email,
-      otp,
-      otpExpires: { $gt: Date.now() },
-    });
+    if (!validPassword(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: `Password must be ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters.`,
+      });
+    }
+
+    const user = await findUserByOtp(email, otp);
 
     if (!user) {
       return res.status(400).json({ success: false, message: "Invalid OTP" });
@@ -330,9 +433,9 @@ export const resetPassword = async (req, res) => {
     user.password = newPassword;
     user.otp = undefined;
     user.otpExpires = undefined;
+    user.otpAttempts = 0;
 
     await user.save();
-    console.log("password:", user.password);
     return res.status(200).json({
       success: true,
       message: "Password reset successfully",

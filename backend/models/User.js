@@ -26,8 +26,10 @@ const userSchema = new mongoose.Schema(
     },
     emailVerificationToken: { type: String },
     emailVerificationExpires: { type: Date },
+    // SHA-256 of the one-time code, never the code itself
     otp: { type: String },
     otpExpires: { type: Date },
+    otpAttempts: { type: Number, default: 0 },
   },
   {
     timestamps: true,

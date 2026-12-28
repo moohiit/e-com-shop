@@ -1,20 +1,53 @@
 import express from "express";
+import rateLimit from "express-rate-limit";
 import upload from "../middleware/upload.js";
-import { protect } from "../middleware/authMiddleware.js";
+import { protect, isAdmin } from "../middleware/authMiddleware.js";
 import cloudinary from "../config/cloudinary.js";
 
 const router = express.Router();
 
-// Middleware to extract folder from query, body, or headers
+// Who may upload into which Cloudinary folder. A folder that is not listed
+// here is never used, whatever the request asks for.
+const FOLDER_ROLES = {
+  User: ["user", "seller", "admin"], // profile pictures
+  products: ["seller", "admin"],
+  categories: ["admin"],
+  others: ["user", "seller", "admin"],
+};
+
+// Uploads cost Cloudinary credits, so each account gets a budget.
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `upload:${req.user._id}`,
+  skip: () => process.env.NODE_ENV === "test",
+  message: { success: false, message: "Too many uploads. Try again in a few minutes." },
+});
+
+// Reads the folder from the query or the x-upload-folder header, then checks
+// that this account's role is allowed to upload there.
 const getUploadFolder = (req, res, next) => {
-  // Check in this order: query param -> header -> body -> default
-  req.uploadFolder =
-    req.query.folder || req.headers["x-upload-folder"] || "others";
+  const requested = req.query.folder || req.headers["x-upload-folder"];
+  const folder =
+    typeof requested === "string" && Object.hasOwn(FOLDER_ROLES, requested)
+      ? requested
+      : "others";
+
+  if (!FOLDER_ROLES[folder].includes(req.user.role)) {
+    return res.status(403).json({
+      success: false,
+      message: "Your account cannot upload this kind of image",
+    });
+  }
+
+  req.uploadFolder = folder;
   next();
 };
 
 // POST /api/upload/single
-router.post("/single", protect, getUploadFolder, (req, res, next) => {
+router.post("/single", protect, uploadLimiter, getUploadFolder, (req, res, next) => {
   upload.single("image")(req, res, (err) => {
     if (err) {
       console.error("Upload error:", err);
@@ -46,7 +79,7 @@ router.post("/single", protect, getUploadFolder, (req, res, next) => {
 });
 
 // POST /api/upload/multiple
-router.post("/multiple", protect, getUploadFolder, (req, res, next) => {
+router.post("/multiple", protect, uploadLimiter, getUploadFolder, (req, res, next) => {
   upload.array("images", 5)(req, res, (err) => {
     if (err) {
       console.error("Upload error:", err);
@@ -83,12 +116,14 @@ router.post("/multiple", protect, getUploadFolder, (req, res, next) => {
 });
 
 // DELETE /api/upload/:publicId
-router.delete("/*publicId", protect, async (req, res) => {
+// Admin only. Image ids are visible in every image URL and the server keeps no
+// record of who uploaded a file, so it cannot tell whose image this is. The
+// site itself never calls this route: product images are removed when their
+// product is deleted (see deleteProduct).
+router.delete("/*publicId", protect, isAdmin, async (req, res) => {
   try {
     const publicId = req.params.publicId;
-    // console.log(publicId);
     const fullPublicId = publicId.join("/");
-    // console.log(fullPublicId);
 
     const result = await cloudinary.uploader.destroy(fullPublicId, {
       invalidate: true,

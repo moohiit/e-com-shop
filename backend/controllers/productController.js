@@ -2,6 +2,7 @@ import slugify from "slugify";
 import mongoose from "mongoose";
 import Product from "../models/Product.js";
 import Category from "../models/Category.js";
+import User from "../models/User.js";
 import cloudinary from "../config/cloudinary.js";
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
@@ -286,13 +287,20 @@ export const deleteProduct = async (req, res) => {
         .json({ success: false, message: "Not authorized." });
     }
 
+    // Image ids are supplied by the client when a product is saved, so a
+    // product could point at somebody else's image. Only remove a file from
+    // Cloudinary when nothing else in the store still uses it.
     for (const img of product.images) {
-      if (img.publicId) {
-        await cloudinary.uploader.destroy(img.publicId, {
-          invalidate: true,
-          resource_type: "image",
-        });
-      }
+      if (typeof img.publicId !== "string" || !img.publicId) continue;
+      const usedElsewhere =
+        (await Product.exists({ _id: { $ne: product._id }, "images.publicId": img.publicId })) ||
+        (await Category.exists({ "image.publicId": img.publicId })) ||
+        (await User.exists({ "avatar.publicId": img.publicId }));
+      if (usedElsewhere) continue;
+      await cloudinary.uploader.destroy(img.publicId, {
+        invalidate: true,
+        resource_type: "image",
+      });
     }
 
     await Product.findByIdAndDelete(product._id);

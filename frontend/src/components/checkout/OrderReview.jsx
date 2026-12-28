@@ -87,8 +87,9 @@ const OrderReview = ({ onBack, selectedAddress }) => {
     }
 
     try {
+      // The server prices the cart itself; the browser never sends an amount.
       const { razorpayOrderId, amount, currency } = await initiatePayment({
-        amount: totalPrice,
+        orderItems: buildOrderData().orderItems,
       }).unwrap();
 
       const options = {
@@ -105,7 +106,6 @@ const OrderReview = ({ onBack, selectedAddress }) => {
               razorpayPaymentId: response.razorpay_payment_id,
               razorpaySignature: response.razorpay_signature,
               orderData: buildOrderData(),
-              email: user.email,
             }).unwrap();
 
             clearCartEverywhere();

@@ -1,73 +1,131 @@
 import crypto from "crypto";
 import { razorpayInstance } from "../config/razorpay.js";
-import Order from "../models/Order.js";
-import Product from "../models/Product.js";
+import Address from "../models/Address.js";
 import Transaction from "../models/Transaction.js";
-import SellerOrder from "../models/SellerOrder.js";
 import SellerTransaction from "../models/SellerTransaction.js";
 import User from "../models/User.js";
 import sendEmail from "../utils/sendEmail.js";
 import { orderConfirmationEmail } from "../utils/emailTemplates.js";
+import { isObjectId } from "../utils/validate.js";
+import {
+  parseOrderItems,
+  priceOrderItems,
+  reserveStock,
+  releaseStock,
+  toPaise,
+} from "../utils/pricing.js";
+import { placeOrder, PAYMENT_ONLINE } from "../utils/placeOrder.js";
+
+const TRANSACTION_STATUSES = ["success", "pending", "failed", "refunded"];
+
+const isNonEmptyString = (value) => typeof value === "string" && value.length > 0;
+
+const signatureMatches = (orderId, paymentId, signature) => {
+  const expected = crypto
+    .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
+    .update(`${orderId}|${paymentId}`)
+    .digest("hex");
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
+
+/** Sends the whole payment back. Returns whether Razorpay accepted the refund. */
+const refundPayment = async (paymentId, reason) => {
+  try {
+    await razorpayInstance.payments.refund(paymentId, {
+      speed: "normal",
+      notes: { reason },
+    });
+    return true;
+  } catch (err) {
+    console.error(
+      "Refund failed for payment",
+      paymentId,
+      err?.error?.description || err?.message || err
+    );
+    return false;
+  }
+};
+
+/**
+ * Ends a request where the buyer has paid but no order can be created:
+ * refunds the payment and says so.
+ */
+const refuseAndRefund = async (res, status, message, paymentId) => {
+  const refunded = await refundPayment(paymentId, message);
+  return res.status(status).json({
+    success: false,
+    refunded,
+    message: refunded
+      ? `${message} No order was placed and your payment is being refunded.`
+      : `${message} No order was placed. Contact support with payment id ${paymentId} for a refund.`,
+  });
+};
 
 // Initiate Razorpay Payment (from cart — NO DB order created yet)
+// The browser sends only product ids and quantities. The amount Razorpay is
+// asked to collect is computed here, from the database.
 export const initiateRazorpayPayment = async (req, res) => {
   try {
-    const { amount } = req.body;
-
-    if (!amount || amount <= 0) {
-      return res.status(400).json({ message: "Valid amount is required" });
+    const parsed = parseOrderItems(req.body.orderItems);
+    if (parsed.error) {
+      return res.status(400).json({ success: false, message: parsed.error });
     }
 
-    const options = {
-      amount: Math.round(amount * 100), // Amount in paise
+    const priced = await priceOrderItems(parsed.items);
+    if (priced.error) {
+      return res.status(priced.status).json({ success: false, message: priced.error });
+    }
+
+    const razorpayOrder = await razorpayInstance.orders.create({
+      amount: toPaise(priced.totalPrice), // Amount in paise
       currency: "INR",
       receipt: `rcpt_${Date.now()}`,
-    };
-
-    const razorpayOrder = await razorpayInstance.orders.create(options);
+      // Ties the Razorpay order to the account that started it.
+      notes: { userId: req.user._id.toString() },
+    });
 
     res.json({
       success: true,
       razorpayOrderId: razorpayOrder.id,
       amount: razorpayOrder.amount,
       currency: razorpayOrder.currency,
+      totalPrice: priced.totalPrice,
     });
   } catch (error) {
     console.error("Initiate Razorpay payment error:", error);
-    res.status(500).json({ message: "Failed to initiate payment" });
+    res.status(500).json({ success: false, message: "Failed to initiate payment" });
   }
 };
 
 // Verify Razorpay Payment AND Create Order (payment-first flow)
 export const verifyAndCreateOrder = async (req, res) => {
-  const stockAdjustments = [];
-  try {
-    const {
-      razorpayOrderId,
-      razorpayPaymentId,
-      razorpaySignature,
-      orderData,
-      email,
-    } = req.body;
-    const userId = req.user._id;
+  let reserved = [];
+  const { razorpayOrderId, razorpayPaymentId, razorpaySignature, orderData } = req.body;
 
-    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature || !orderData) {
-      return res.status(400).json({ message: "Missing required fields" });
+  try {
+    if (
+      !isNonEmptyString(razorpayOrderId) ||
+      !isNonEmptyString(razorpayPaymentId) ||
+      !isNonEmptyString(razorpaySignature) ||
+      !orderData ||
+      typeof orderData !== "object"
+    ) {
+      return res.status(400).json({ success: false, message: "Missing required fields" });
     }
 
-    // 1. Verify signature
-    const generatedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(razorpayOrderId + "|" + razorpayPaymentId)
-      .digest("hex");
-
-    if (generatedSignature !== razorpaySignature) {
-      return res.status(400).json({ message: "Payment verification failed" });
+    // 1. Verify signature: proves Razorpay took this payment for this order
+    if (!signatureMatches(razorpayOrderId, razorpayPaymentId, razorpaySignature)) {
+      return res.status(400).json({ success: false, message: "Payment verification failed" });
     }
 
     // 1b. Idempotency: a payment can only be processed once
     const existingTx = await Transaction.findOne({ paymentId: razorpayPaymentId });
     if (existingTx) {
+      if (existingTx.user.toString() !== req.user._id.toString()) {
+        return res.status(403).json({ success: false, message: "Not authorized for this payment" });
+      }
       return res.status(200).json({
         success: true,
         message: "Payment already processed",
@@ -76,171 +134,66 @@ export const verifyAndCreateOrder = async (req, res) => {
       });
     }
 
-    // 2. Validate products and atomically reserve stock
-    const { orderItems, shippingAddress, paymentMethod, shippingPrice = 0 } = orderData;
-
-    if (!orderItems || orderItems.length === 0) {
-      return res.status(400).json({ success: false, message: "No order items" });
+    // 1c. The Razorpay order must have been started by this account
+    const razorpayOrder = await razorpayInstance.orders.fetch(razorpayOrderId);
+    if (razorpayOrder?.notes?.userId !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: "Not authorized for this payment" });
     }
 
-    // Server-side recompute of all monetary totals
-    let calculatedItemsPrice = 0;
-    let calculatedTotalDiscount = 0;
-    let calculatedTaxPrice = 0;
-    let calculatedItemsTotal = 0;
-    const normalizedItems = [];
+    // From here on the buyer has paid, so every refusal refunds the payment.
 
-    for (const item of orderItems) {
-      const product = await Product.findById(item.product);
-      if (!product) {
-        return res.status(404).json({ success: false, message: `Product not found: ${item.name}` });
-      }
+    // 2. Validate the cart and the address
+    const parsed = parseOrderItems(orderData.orderItems);
+    if (parsed.error) {
+      return refuseAndRefund(res, 400, `${parsed.error}.`, razorpayPaymentId);
+    }
 
-      // Atomic conditional decrement (prevents oversell race)
-      const reserved = await Product.findOneAndUpdate(
-        { _id: item.product, stock: { $gte: item.quantity } },
-        { $inc: { stock: -item.quantity } },
-        { new: true }
+    const { shippingAddress } = orderData;
+    const ownsAddress =
+      isObjectId(shippingAddress) &&
+      (await Address.exists({ _id: shippingAddress, user: req.user._id }));
+    if (!ownsAddress) {
+      return refuseAndRefund(res, 400, "The delivery address is not one of yours.", razorpayPaymentId);
+    }
+
+    // 3. Price the cart on the server and compare it with what was collected
+    const priced = await priceOrderItems(parsed.items);
+    if (priced.error) {
+      return refuseAndRefund(res, priced.status, `${priced.error}.`, razorpayPaymentId);
+    }
+
+    if (Number(razorpayOrder.amount) !== toPaise(priced.totalPrice)) {
+      console.error(
+        `Payment amount mismatch for ${razorpayPaymentId}: collected ${razorpayOrder.amount} paise, order is ${toPaise(priced.totalPrice)} paise`
       );
-      if (!reserved) {
-        return res.status(400).json({
-          success: false,
-          message: `Insufficient stock for: ${product.name}`,
-        });
-      }
-      stockAdjustments.push({ id: item.product, qty: item.quantity });
-
-      // Trust ONLY server-side numbers
-      const basePrice = product.basePrice;
-      const discountAmount = product.discountAmount;
-      const taxAmount = product.taxAmount;
-      const finalPrice = product.finalPrice;
-
-      calculatedItemsPrice += basePrice * item.quantity;
-      calculatedTotalDiscount += discountAmount * item.quantity;
-      calculatedTaxPrice += taxAmount * item.quantity;
-      calculatedItemsTotal += finalPrice * item.quantity;
-
-      normalizedItems.push({
-        product: item.product,
-        name: product.name,
-        quantity: item.quantity,
-        price: finalPrice,
-        basePrice,
-        discountPercentage: product.discountPercentage,
-        discountAmount,
-        taxPercentage: product.taxPercentage,
-        taxAmount,
-        seller: product.seller,
-      });
+      return refuseAndRefund(
+        res,
+        400,
+        "The amount paid does not match the order total.",
+        razorpayPaymentId
+      );
     }
 
-    const calculatedTotalPrice = +(calculatedItemsTotal + Number(shippingPrice || 0)).toFixed(2);
+    // 4. Atomically reserve stock
+    const stock = await reserveStock(priced.lines);
+    if (stock.error) {
+      return refuseAndRefund(res, 400, `${stock.error}.`, razorpayPaymentId);
+    }
+    reserved = stock.taken;
 
-    // 3. Create DB Order using server-computed values
-    const order = new Order({
-      user: userId,
-      orderItems: normalizedItems.map((item) => ({
-        ...item,
-        orderStatus: "Processing",
-        isCancelled: false,
-        isDelivered: false,
-      })),
+    // 5. Create the order, seller orders and payment records
+    const { order: createdOrder, transaction } = await placeOrder({
+      user: req.user,
+      priced,
       shippingAddress,
-      paymentMethod,
-      itemsPrice: +calculatedItemsPrice.toFixed(2),
-      totalDiscount: +calculatedTotalDiscount.toFixed(2),
-      shippingPrice: Number(shippingPrice || 0),
-      taxPrice: +calculatedTaxPrice.toFixed(2),
-      totalPrice: calculatedTotalPrice,
-      isPaid: true,
-      paidAt: new Date(),
+      paymentMethod: PAYMENT_ONLINE,
+      payment: { paymentId: razorpayPaymentId },
     });
-
-    const createdOrder = await order.save();
-
-    // 4. Create Seller Orders
-    const sellerGroups = {};
-    normalizedItems.forEach((item) => {
-      const key = item.seller.toString();
-      if (!sellerGroups[key]) sellerGroups[key] = [];
-      sellerGroups[key].push(item);
-    });
-
-    const sellerOrderIds = [];
-
-    for (const sellerId in sellerGroups) {
-      const sellerItems = sellerGroups[sellerId];
-
-      const sellerItemsPrice = sellerItems.reduce((sum, item) => sum + item.basePrice * item.quantity, 0);
-      const sellerTotalDiscount = sellerItems.reduce((sum, item) => sum + item.discountAmount * item.quantity, 0);
-      const sellerTaxPrice = sellerItems.reduce((sum, item) => sum + item.taxAmount * item.quantity, 0);
-      const sellerTotalPrice = sellerItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-
-      const sellerOrder = new SellerOrder({
-        order: createdOrder._id,
-        seller: sellerId,
-        user: userId,
-        items: sellerItems.map((item) => ({
-          product: item.product,
-          name: item.name,
-          quantity: item.quantity,
-          price: item.price,
-          basePrice: item.basePrice,
-          discountPercentage: item.discountPercentage,
-          discountAmount: item.discountAmount,
-          taxPercentage: item.taxPercentage,
-          taxAmount: item.taxAmount,
-          orderStatus: "Processing",
-          isCancelled: false,
-          isDelivered: false,
-        })),
-        itemsPrice: +sellerItemsPrice.toFixed(2),
-        totalDiscount: +sellerTotalDiscount.toFixed(2),
-        taxPrice: +sellerTaxPrice.toFixed(2),
-        totalPrice: +sellerTotalPrice.toFixed(2),
-        isPaid: true,
-        paidAt: new Date(),
-      });
-
-      const savedSellerOrder = await sellerOrder.save();
-      sellerOrderIds.push(savedSellerOrder._id);
-
-      // Create seller transaction (no raw payment payload persisted)
-      await SellerTransaction.create({
-        seller: sellerId,
-        sellerOrder: savedSellerOrder._id,
-        paymentId: razorpayPaymentId,
-        paymentMethod: "Razorpay",
-        status: "success",
-        amount: +sellerTotalPrice.toFixed(2),
-        currency: "INR",
-        paymentTime: new Date(),
-      });
-    }
-
-    // Link seller orders to main order
-    createdOrder.sellerOrders = sellerOrderIds;
-
-    // 5. Create main transaction
-    const transaction = await Transaction.create({
-      user: userId,
-      order: createdOrder._id,
-      paymentId: razorpayPaymentId,
-      paymentMethod: "Razorpay",
-      status: "success",
-      amount: calculatedTotalPrice,
-      currency: "INR",
-      email,
-      paymentTime: new Date(),
-    });
-
-    createdOrder.transaction = transaction._id;
-    await createdOrder.save();
+    reserved = [];
 
     // 6. Send confirmation email
     try {
-      const user = await User.findById(userId).select("name email");
+      const user = await User.findById(req.user._id).select("name email");
       if (user?.email) {
         const { subject, html } = orderConfirmationEmail(createdOrder, user.name);
         await sendEmail(user.email, subject, html);
@@ -257,132 +210,30 @@ export const verifyAndCreateOrder = async (req, res) => {
     });
   } catch (error) {
     console.error("Verify and create order error:", error);
-    // Best-effort rollback of any stock we already decremented
-    for (const adj of stockAdjustments) {
-      try {
-        await Product.findByIdAndUpdate(adj.id, { $inc: { stock: adj.qty } });
-      } catch (rbErr) {
-        console.error("Stock rollback failed for", adj.id, rbErr.message);
+    await releaseStock(reserved);
+
+    // Two requests raced for the same payment and the other one won: the
+    // order exists, so this is not a failure and nothing must be refunded.
+    if (error?.code === 11000 && isNonEmptyString(razorpayPaymentId)) {
+      const winner = await Transaction.findOne({
+        paymentId: razorpayPaymentId,
+        user: req.user._id,
+      }).catch(() => null);
+      if (winner) {
+        return res.status(200).json({
+          success: true,
+          message: "Payment already processed",
+          order: winner.order,
+          transactionId: winner._id,
+        });
       }
     }
-    res.status(500).json({ message: "Failed to verify payment and create order" });
-  }
-};
 
-// Legacy: Create Razorpay Order from existing DB order (kept for retrying unpaid orders)
-export const createRazorpayOrder = async (req, res) => {
-  try {
-    const { orderId } = req.body;
-    const order = await Order.findById(orderId);
-    if (!order) return res.status(404).json({ message: "Order not found" });
-    if (order.isPaid) return res.status(400).json({ message: "Order is already paid" });
-
-    const options = {
-      amount: Math.round(order.totalPrice * 100),
-      currency: "INR",
-      receipt: order._id.toString(),
-    };
-
-    const razorpayOrder = await razorpayInstance.orders.create(options);
-
-    res.json({
-      success: true,
-      razorpayOrderId: razorpayOrder.id,
-      amount: razorpayOrder.amount,
-      currency: razorpayOrder.currency,
-      orderId: order._id,
+    res.status(500).json({
+      success: false,
+      message:
+        "Failed to create the order after payment. Contact support with your payment id for a refund.",
     });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to create Razorpay order" });
-  }
-};
-
-// Legacy: Verify Razorpay Payment for existing order (kept for retrying unpaid orders)
-export const verifyRazorpayPayment = async (req, res) => {
-  try {
-    const { razorpayOrderId, razorpayPaymentId, razorpaySignature, orderId, email } = req.body;
-    const userId = req.user._id;
-
-    if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature || !orderId) {
-      return res.status(400).json({ message: "Missing required fields" });
-    }
-
-    const order = await Order.findById(orderId);
-    if (!order) return res.status(404).json({ message: "Order not found" });
-
-    // Ownership check — caller must own this order
-    if (order.user.toString() !== userId.toString()) {
-      return res.status(403).json({ message: "Not authorized for this order" });
-    }
-
-    if (order.isPaid) {
-      return res.status(400).json({ message: "Order is already paid" });
-    }
-
-    const generatedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(razorpayOrderId + "|" + razorpayPaymentId)
-      .digest("hex");
-
-    if (generatedSignature !== razorpaySignature) {
-      return res.status(400).json({ message: "Payment verification failed" });
-    }
-
-    // Idempotency: this paymentId can only succeed once
-    const existingTx = await Transaction.findOne({ paymentId: razorpayPaymentId });
-    if (existingTx) {
-      return res.status(200).json({
-        success: true,
-        message: "Payment already processed",
-        transactionId: existingTx._id,
-      });
-    }
-
-    const transaction = await Transaction.create({
-      user: userId,
-      order: order._id,
-      paymentId: razorpayPaymentId,
-      paymentMethod: "Razorpay",
-      status: "success",
-      amount: order.totalPrice,
-      currency: "INR",
-      email,
-      paymentTime: new Date(),
-    });
-
-    order.isPaid = true;
-    order.paidAt = new Date();
-    order.transaction = transaction._id;
-    await order.save();
-
-    const sellerOrders = await SellerOrder.find({ _id: { $in: order.sellerOrders } });
-    for (const sellerOrder of sellerOrders) {
-      const sellerTransaction = await SellerTransaction.create({
-        seller: sellerOrder.seller,
-        sellerOrder: sellerOrder._id,
-        paymentId: razorpayPaymentId,
-        paymentMethod: "Razorpay",
-        status: "success",
-        amount: sellerOrder.totalPrice,
-        currency: "INR",
-        paymentTime: new Date(),
-      });
-
-      sellerOrder.isPaid = true;
-      sellerOrder.paidAt = new Date();
-      sellerOrder.transaction = sellerTransaction._id;
-      await sellerOrder.save();
-    }
-
-    res.json({
-      success: true,
-      message: "Payment verified successfully",
-      transactionId: transaction._id,
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to verify Razorpay payment" });
   }
 };
 
@@ -490,6 +341,11 @@ export const updateTransactionStatus = async (req, res) => {
   try {
     const { id } = req.params;
     const { status } = req.body;
+    if (!TRANSACTION_STATUSES.includes(status)) {
+      return res.status(400).json({
+        message: `Status must be one of: ${TRANSACTION_STATUSES.join(", ")}`,
+      });
+    }
     const transaction = await Transaction.findById(id);
     if (!transaction) return res.status(404).json({ message: "Transaction not found" });
     transaction.status = status;
