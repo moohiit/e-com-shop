@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useSendContactMessageMutation } from '../../features/auth/authApi';
+import { AUTHOR_NAME, AUTHOR_URL, REPO_URL } from '../../constants/site';
 
 
 function Contact() {
@@ -43,7 +44,7 @@ function Contact() {
       <section className="px-6 py-16 text-center">
         <h1 className="text-4xl font-bold mb-4">Get in Touch</h1>
         <p className="max-w-2xl mx-auto text-lg text-gray-600 dark:text-gray-300">
-          Have a question or need support? We’re here to help. Reach out to the ShopEase team and we’ll respond as soon as possible.
+          Found a bug, have a question about how something is built, or want to talk about work? Send a message with the form.
         </p>
       </section>
 
@@ -51,13 +52,27 @@ function Contact() {
       <section className="px-6 pb-16 max-w-6xl mx-auto grid md:grid-cols-2 gap-12">
         {/* Contact Info */}
         <div>
-          <h2 className="text-2xl font-semibold mb-4">Contact Information</h2>
-          <ul className="space-y-4 text-gray-600 dark:text-gray-300">
-            <li><strong>Email:</strong> support@shopease.com</li>
-            <li><strong>Phone:</strong> +91 7060993826</li>
-            <li><strong>Location:</strong> 123 E-Commerce Blvd, Tech City, USA</li>
-            <li><strong>Hours:</strong> Mon–Fri, 9 AM – 6 PM</li>
-          </ul>
+          <h2 className="text-2xl font-semibold mb-4">About this site</h2>
+          <div className="space-y-4 text-gray-600 dark:text-gray-300">
+            <p>
+              ShopEase is a portfolio project built by{' '}
+              <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">
+                {AUTHOR_NAME}
+              </a>
+              . It is not a real shop: the products are samples, payments run in test mode and nothing is shipped.
+            </p>
+            <p>
+              There is no support phone line or office. The form on this page is the way to get in touch, and it goes
+              straight to the developer.
+            </p>
+            <p>
+              The source code is on{' '}
+              <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">
+                GitHub
+              </a>
+              , where issues are welcome too.
+            </p>
+          </div>
         </div>
 
         {/* Contact Form */}
@@ -66,7 +81,7 @@ function Contact() {
 
           {submitted && (
             <p className="text-green-600 dark:text-green-400 font-medium">
-              Thanks! We’ll be in touch soon.
+              Thanks, your message has been sent.
             </p>
           )}
 

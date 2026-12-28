@@ -6,6 +6,7 @@ import {
   FaLinkedin,
   FaGithub,
 } from 'react-icons/fa'
+import { AUTHOR_NAME, AUTHOR_URL, REPO_URL } from '../../constants/site'
 
 const Footer = () => {
   const currentYear = new Date().getFullYear()
@@ -21,9 +22,9 @@ const Footer = () => {
       ],
     },
     {
-      title: 'About Us',
+      title: 'About',
       links: [
-        { name: 'Our Story', to: '/about' },
+        { name: 'About the project', to: '/about' },
         { name: 'Careers', to: '/careers' },
         { name: 'Terms & Conditions', to: '/terms' },
         { name: 'Privacy Policy', to: '/privacy' },
@@ -52,26 +53,9 @@ const Footer = () => {
               ShopEase
             </Link>
             <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">
-              Your one-stop shop for all your needs. High quality products with excellent customer service.
+              A marketplace demo with shopper, seller and admin sides. The products are samples and
+              payments run in test mode.
             </p>
-
-            {/* Newsletter */}
-            <div className="mt-6">
-              <h3 className="text-md font-semibold mb-2">Subscribe to our newsletter</h3>
-              <form className="flex flex-col sm:flex-row">
-                <input
-                  type="email"
-                  placeholder="Your email"
-                  className="flex-grow px-4 py-2 rounded-md sm:rounded-l-md border border-gray-300 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-800"
-                />
-                <button
-                  type="submit"
-                  className="mt-2 sm:mt-0 sm:ml-2 px-4 py-2 bg-blue-600 text-white rounded-md sm:rounded-r-md hover:bg-blue-700 transition-colors"
-                >
-                  Subscribe
-                </button>
-              </form>
-            </div>
           </div>
 
           {/* Footer links */}
@@ -95,16 +79,28 @@ const Footer = () => {
 
           {/* Contact Info + Socials */}
           <div className="text-center sm:text-left">
-            <h3 className="text-md font-semibold mb-4">Contact Us</h3>
-            <address className="not-italic text-sm space-y-2 text-gray-600 dark:text-gray-400">
-              <p>Sector 44, Gurugram, Haryana</p>
-              <p>India, 262406</p>
-              <p>Email: info@shopease.com</p>
-              <p>Phone: +91 (706) 099-3268</p>
-            </address>
+            <h3 className="text-md font-semibold mb-4">About this project</h3>
+            <ul className="text-sm space-y-2 text-gray-600 dark:text-gray-400">
+              <li>
+                Built by{' '}
+                <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2">
+                  {AUTHOR_NAME}
+                </a>
+              </li>
+              <li>
+                <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2">
+                  Source code on GitHub
+                </a>
+              </li>
+              <li>
+                <Link to="/contact" className="hover:text-blue-600 dark:hover:text-blue-400 underline underline-offset-2">
+                  Contact form
+                </Link>
+              </li>
+            </ul>
 
             <div className="mt-6 ">
-              <h3 className="text-md font-semibold mb-3">Follow Us</h3>
+              <h3 className="text-md font-semibold mb-3">Find the developer</h3>
               <div className="flex space-x-4 text-xl justify-center sm:justify-start">
                 {socialLinks.map((social, index) => (
                   <a
@@ -124,8 +120,8 @@ const Footer = () => {
 
         {/* Divider */}
         <div className="border-t border-gray-200 dark:border-gray-700 mt-12 pt-6 text-center text-sm text-gray-500 dark:text-gray-400">
-          <p>© {currentYear} ShopEase. All rights reserved.</p>
-          <p className="mt-1">Designed and built with ❤️ by Mohit Patel</p>
+          <p>© {currentYear} ShopEase, a portfolio project. Not a real shop.</p>
+          <p className="mt-1">Designed and built by {AUTHOR_NAME}</p>
         </div>
       </div>
     </footer>

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import InfoPage, { Section } from "./InfoPage";
 
 const Privacy = () => (
@@ -84,13 +85,11 @@ const Privacy = () => (
 
     <Section heading="9. Contact Us">
       <p>
-        Questions or concerns about your privacy? Email us at{" "}
-        <a
-          href="mailto:privacy@shopease.com"
-          className="text-blue-600 dark:text-blue-400 hover:underline"
-        >
-          privacy@shopease.com
-        </a>
+        Questions or concerns about your privacy, or want your account deleted? Send a message
+        through the{" "}
+        <Link to="/contact" className="text-blue-600 dark:text-blue-400 hover:underline">
+          contact form
+        </Link>
         .
       </p>
     </Section>

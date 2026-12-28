@@ -1,5 +1,23 @@
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
+import { AUTHOR_NAME, AUTHOR_URL, REPO_URL } from "../../constants/site";
+
+const linkClass = "font-semibold text-blue-600 dark:text-blue-400 hover:underline";
+
+const BUILT_WITH = [
+  {
+    title: "Frontend",
+    text: "React 19 with Vite, Redux Toolkit and RTK Query for data, Tailwind CSS for styling.",
+  },
+  {
+    title: "Backend",
+    text: "Node.js and Express 5 with MongoDB through Mongoose, JWT sessions and Socket.IO for chat.",
+  },
+  {
+    title: "Services",
+    text: "Razorpay in test mode for payments, Cloudinary for images, hosted on Render behind Cloudflare.",
+  },
+];
 
 function About() {
   const user = useSelector((state) => state.auth.user);
@@ -9,103 +27,70 @@ function About() {
       <section className="px-6 py-16 text-center">
         <h1 className="text-4xl font-bold mb-4">About ShopEase</h1>
         <p className="max-w-2xl mx-auto text-lg text-gray-600 dark:text-gray-300">
-          Welcome to{" "}
-          <span className="font-semibold text-blue-600 dark:text-blue-400">
-            ShopEase
-          </span>
-          , your one-stop online destination for everything from fashion to
-          electronics. We're redefining online shopping — easy, fast, and
-          trustworthy.
+          <span className="font-semibold text-blue-600 dark:text-blue-400">ShopEase</span> is a
+          portfolio project: a multi-vendor marketplace with a storefront, a seller panel and an
+          admin panel. It works end to end, but it is not a real shop. The products are samples,
+          payments run in test mode and nothing is shipped.
         </p>
       </section>
 
-      {/* Mission Section */}
+      {/* What it does */}
       <section className="px-6 py-12 bg-gray-50 dark:bg-gray-800">
         <div className="max-w-5xl mx-auto text-center">
-          <h2 className="text-2xl font-bold mb-4">Our Mission</h2>
+          <h2 className="text-2xl font-bold mb-4">What it does</h2>
           <p className="text-gray-700 dark:text-gray-300">
-            At ShopEase, our mission is to empower buyers and sellers by
-            creating a seamless and secure shopping experience. Whether you're
-            purchasing your favorite products or growing your brand, we’re here
-            to make e-commerce effortless.
+            Shoppers browse, search, keep a cart and a wishlist, check out with cash on delivery or
+            Razorpay, and track, cancel or return their orders. Sellers list products, manage stock,
+            fulfil orders and answer returns. Admins look after users, products, categories and
+            seller applications.
           </p>
         </div>
       </section>
 
-      {/* Why Choose ShopEase */}
+      {/* Built with */}
       <section className="px-6 py-12">
         <div className="max-w-6xl mx-auto grid md:grid-cols-3 gap-8 text-center">
-          <div className="p-6 rounded-lg shadow bg-white dark:bg-gray-800">
-            <h3 className="text-xl font-semibold mb-2">Wide Product Range</h3>
-            <p className="text-gray-600 dark:text-gray-300">
-              From fashion and home decor to gadgets and groceries — find it all
-              in one place.
-            </p>
-          </div>
-          <div className="p-6 rounded-lg shadow bg-white dark:bg-gray-800">
-            <h3 className="text-xl font-semibold mb-2">Trusted Sellers</h3>
-            <p className="text-gray-600 dark:text-gray-300">
-              Every seller is verified to ensure quality and service.
-            </p>
-          </div>
-          <div className="p-6 rounded-lg shadow bg-white dark:bg-gray-800">
-            <h3 className="text-xl font-semibold mb-2">Secure Payments</h3>
-            <p className="text-gray-600 dark:text-gray-300">
-              We use modern encryption and secure gateways to protect your
-              transactions.
-            </p>
-          </div>
+          {BUILT_WITH.map((item) => (
+            <div key={item.title} className="p-6 rounded-lg shadow bg-white dark:bg-gray-800">
+              <h3 className="text-xl font-semibold mb-2">{item.title}</h3>
+              <p className="text-gray-600 dark:text-gray-300">{item.text}</p>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* Meet the Team */}
+      {/* Who built it */}
       <section className="px-6 py-12 bg-gray-50 dark:bg-gray-800">
-        <div className="max-w-6xl mx-auto text-center">
-          <h2 className="text-2xl font-bold mb-6">Meet the Team</h2>
-          <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-8">
-            {[
-              { name: "Mohit Patel", role: "Founder & CEO", image: "https://avatars.githubusercontent.com/u/109367447?v=4" },
-              { name: "Prahlad Singh", role: "CTO", image: "https://avatars.githubusercontent.com/u/109367447?v=4" },
-              { name: "Rahul Verma", role: "Lead Designer", image: "https://avatars.githubusercontent.com/u/109367447?v=4" },
-            ].map((member) => (
-              <div
-                key={member.name}
-                className="bg-white dark:bg-gray-700 p-4 rounded shadow"
-              >
-                <div className="h-24 w-24 bg-gray-200 dark:bg-gray-600 rounded-full mx-auto mb-4" >
-                  <img className="w-full h-full rounded-full" src={member.image} alt="Image" />
-                </div>
-                <h3 className="text-lg font-semibold">{member.name}</h3>
-                <p className="text-sm text-gray-500 dark:text-gray-300">
-                  {member.role}
-                </p>
-              </div>
-            ))}
-          </div>
+        <div className="max-w-3xl mx-auto text-center">
+          <h2 className="text-2xl font-bold mb-4">Who built it</h2>
+          <p className="text-gray-700 dark:text-gray-300">
+            ShopEase was designed and built by{" "}
+            <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              {AUTHOR_NAME}
+            </a>
+            . The source code is public on{" "}
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
+              GitHub
+            </a>
+            . Sample product photos are from Unsplash.
+          </p>
         </div>
       </section>
 
       {/* Call to Action */}
       <section className="px-6 py-12 text-center">
-        <h2 className="text-2xl font-bold mb-4">
-          Join the ShopEase Experience
-        </h2>
+        <h2 className="text-2xl font-bold mb-4">Try it</h2>
         <p className="mb-6 text-gray-700 dark:text-gray-300">
-          Whether you're a customer looking for great deals or a seller ready to
-          grow your business — ShopEase is here for you.
+          {user
+            ? "You are signed in. Head to the shop, or use the contact form to say what you think."
+            : "The login page has one-click demo accounts for a shopper, a seller and an admin."}
         </p>
-        {user ? (<Link
-          to="/profile"
+        <Link
+          to={user ? "/products" : "/auth/login"}
           className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700 transition"
         >
-          Get Started
-        </Link>) : (<Link
-          to="/auth/register"
-          className="inline-block px-6 py-3 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700 transition"
-        >
-          Get Started
-        </Link>)}
-
+          {user ? "Go to the shop" : "Open the demo"}
+        </Link>
       </section>
     </div>
   );

@@ -1,13 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { FiShoppingBag, FiTruck, FiShield, FiHeadphones, FiStar, FiTrendingUp, FiPackage } from 'react-icons/fi';
+import { FiShoppingBag, FiTruck, FiShield, FiTrendingUp, FiPackage } from 'react-icons/fi';
 import { Loader2 } from 'lucide-react';
 import RecentlyViewed from '../../components/products/RecentlyViewed';
 import ProductCard from '../../components/products/ProductCard';
 import { useFetchCategoriesQuery } from '../../features/category/categoryApiSlice';
 import { useFetchAllProductsQuery } from '../../features/products/productApiSlice';
 import { usePurchaseMode } from '../../hooks/usePurchaseMode';
+import { FREE_SHIPPING_THRESHOLD, FLAT_SHIPPING_FEE } from '../../utils/pricing';
+import { AUTHOR_NAME, AUTHOR_URL, REPO_URL } from '../../constants/site';
 
 function Home() {
   const user = useSelector((state) => state.auth.user);
@@ -49,7 +51,7 @@ function Home() {
             Welcome to <span className="text-yellow-300">ShopEase</span>
           </h1>
           <p className="max-w-2xl mx-auto text-xl md:text-2xl mb-8">
-            Discover amazing products at unbeatable prices
+            A marketplace demo for shoppers, sellers and admins
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-4">
             {showBuyerSections && (
@@ -85,7 +87,7 @@ function Home() {
                 </p>
               </div>
               <Link
-                to="/dashboard"
+                to="/admin/dashboard"
                 className="inline-flex items-center bg-white text-indigo-600 hover:bg-gray-100 px-6 py-3 rounded-lg font-medium shadow transition-all"
               >
                 Go to Admin Panel
@@ -130,7 +132,7 @@ function Home() {
               <div>
                 <h2 className="text-3xl font-bold mb-2">Welcome back, {userName}!</h2>
                 <p className="text-green-100 max-w-2xl">
-                  Your recent orders are on the way. Check out our new arrivals and exclusive deals just for you.
+                  Pick up where you left off: your orders, or the latest additions to the catalogue.
                 </p>
               </div>
               <div className="space-x-4">
@@ -141,7 +143,7 @@ function Home() {
                   Your Orders
                 </Link>
                 <Link
-                  to="/products?new=true"
+                  to="/products"
                   className="inline-flex items-center bg-transparent border-2 border-white hover:bg-white hover:text-green-600 px-6 py-3 rounded-lg font-medium transition-all"
                 >
                   New Arrivals
@@ -157,7 +159,7 @@ function Home() {
               <div>
                 <h2 className="text-3xl font-bold mb-2">Join ShopEase Today</h2>
                 <p className="text-gray-200 max-w-2xl">
-                  Create an account to enjoy personalized recommendations, faster checkout, and exclusive member deals.
+                  Create an account to save addresses, keep a wishlist and follow your orders, or try a demo account first.
                 </p>
               </div>
               <div className="space-x-4">
@@ -263,76 +265,82 @@ function Home() {
       {/* Recently Viewed — buyer-only */}
       {showBuyerSections && <RecentlyViewed />}
 
-      {/* Testimonials */}
+      {/* What a visitor can try */}
       <section className="px-6 py-16 max-w-6xl mx-auto">
-        <h2 className="text-2xl md:text-3xl font-bold text-center mb-12">What Our Customers Say</h2>
+        <h2 className="text-2xl md:text-3xl font-bold text-center mb-3">Three sides of one store</h2>
+        <p className="text-center text-gray-600 dark:text-gray-300 max-w-2xl mx-auto mb-12">
+          ShopEase is a portfolio project: a working marketplace with sample products. Nothing is
+          really sold or shipped, so try everything.
+        </p>
         <div className="grid md:grid-cols-3 gap-8">
           {[
             {
-              quote: "ShopEase has the fastest delivery I've ever experienced. Ordered in the morning, received by evening!",
-              author: "Sarah Johnson",
-              role: "Premium Member"
+              icon: FiShoppingBag,
+              title: 'Shop',
+              text: 'Browse and search the catalogue, fill a cart, check out with cash on delivery or a Razorpay test payment, then track, cancel or return the order.',
             },
             {
-              quote: "As a seller, the platform tools are incredibly powerful yet easy to use. My sales have doubled!",
-              author: "Michael Chen",
-              role: "Verified Seller"
+              icon: FiTrendingUp,
+              title: 'Sell',
+              text: 'List products, keep an eye on stock, move orders from processing to delivered, answer return requests and watch sales on a dashboard.',
             },
             {
-              quote: "The customer support team resolved my issue within minutes. Truly exceptional service!",
-              author: "David Wilson",
-              role: "Loyal Customer"
-            }
-          ].map((testimonial, index) => (
-            <div key={index} className="bg-white dark:bg-gray-700 p-6 rounded-xl shadow-md">
-              <div className="text-yellow-400 mb-4">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <FiStar key={star} className="w-5 h-5 inline-block fill-current" />
-                ))}
+              icon: FiShield,
+              title: 'Run the store',
+              text: 'Review users, products, categories and seller applications from the admin panel, with store-wide revenue and order charts.',
+            },
+          ].map(({ icon: Icon, title, text }) => (
+            <div key={title} className="bg-white dark:bg-gray-700 p-6 rounded-xl shadow-md">
+              <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mb-4">
+                <Icon className="w-6 h-6 text-blue-600 dark:text-blue-400" />
               </div>
-              <p className="text-gray-600 dark:text-gray-300 italic mb-6">"{testimonial.quote}"</p>
-              <div className="flex items-center">
-                <div className="w-10 h-10 rounded-full bg-gray-300 dark:bg-gray-600 mr-3"></div>
-                <div>
-                  <h4 className="font-medium">{testimonial.author}</h4>
-                  <p className="text-sm text-gray-500 dark:text-gray-400">{testimonial.role}</p>
-                </div>
-              </div>
+              <h3 className="font-semibold text-lg mb-2">{title}</h3>
+              <p className="text-gray-600 dark:text-gray-300">{text}</p>
             </div>
           ))}
         </div>
+        {!role && (
+          <p className="text-center mt-10">
+            <Link
+              to="/auth/login"
+              className="inline-flex items-center justify-center bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium shadow transition-colors"
+            >
+              Try a demo account, no sign-up
+            </Link>
+          </p>
+        )}
       </section>
 
       {/* Features Section */}
       <section className="px-6 py-16 bg-gray-100 dark:bg-gray-800">
         <div className="max-w-6xl mx-auto">
-          <h2 className="text-2xl md:text-3xl font-bold text-center mb-12">Why Choose ShopEase</h2>
+          <h2 className="text-2xl md:text-3xl font-bold text-center mb-12">How it works here</h2>
           <div className="grid md:grid-cols-3 gap-8">
             <div className="text-center p-6 bg-white dark:bg-gray-700 rounded-xl shadow-sm hover:shadow-md transition-shadow">
               <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mx-auto mb-4">
                 <FiTruck className="w-8 h-8 text-blue-600 dark:text-blue-400" />
               </div>
-              <h3 className="font-semibold text-lg mb-2">Fast & Free Delivery</h3>
+              <h3 className="font-semibold text-lg mb-2">Free delivery over ₹{FREE_SHIPPING_THRESHOLD}</h3>
               <p className="text-gray-600 dark:text-gray-300">
-                Enjoy free delivery on all orders over $50 with our lightning-fast shipping network.
+                Smaller orders add a flat ₹{FLAT_SHIPPING_FEE} delivery fee. The server works out every total.
               </p>
             </div>
             <div className="text-center p-6 bg-white dark:bg-gray-700 rounded-xl shadow-sm hover:shadow-md transition-shadow">
               <div className="w-16 h-16 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-4">
                 <FiShield className="w-8 h-8 text-green-600 dark:text-green-400" />
               </div>
-              <h3 className="font-semibold text-lg mb-2">Secure Shopping</h3>
+              <h3 className="font-semibold text-lg mb-2">Test payments only</h3>
               <p className="text-gray-600 dark:text-gray-300">
-                Your security is our priority with 256-bit encryption and fraud protection.
+                Online payments run through Razorpay in test mode, so no real money moves.
               </p>
             </div>
             <div className="text-center p-6 bg-white dark:bg-gray-700 rounded-xl shadow-sm hover:shadow-md transition-shadow">
               <div className="w-16 h-16 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center mx-auto mb-4">
-                <FiHeadphones className="w-8 h-8 text-purple-600 dark:text-purple-400" />
+                <FiPackage className="w-8 h-8 text-purple-600 dark:text-purple-400" />
               </div>
-              <h3 className="font-semibold text-lg mb-2">24/7 Support</h3>
+              <h3 className="font-semibold text-lg mb-2">7-day returns</h3>
               <p className="text-gray-600 dark:text-gray-300">
-                Our dedicated support team is available round the clock to assist you.
+                Cancel before an item ships, or ask for a return within a week of delivery.
               </p>
             </div>
           </div>
@@ -342,9 +350,17 @@ function Home() {
       {/* CTA Section */}
       <section className="px-6 py-20 bg-gradient-to-r from-blue-600 to-purple-600 dark:from-blue-700 dark:to-purple-700 text-white text-center">
         <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl md:text-4xl font-bold mb-6">Ready to Transform Your Shopping Experience?</h2>
+          <h2 className="text-3xl md:text-4xl font-bold mb-6">Have a look around</h2>
           <p className="text-xl mb-8 opacity-90">
-            Join millions of happy customers and start shopping the smart way today.
+            Built by{' '}
+            <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+              {AUTHOR_NAME}
+            </a>{' '}
+            with React, Express and MongoDB. The code is on{' '}
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+              GitHub
+            </a>
+            .
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-4">
             {showBuyerSections && (

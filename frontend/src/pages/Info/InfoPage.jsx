@@ -32,13 +32,13 @@ const InfoPage = ({ title, subtitle, lastUpdated, children }) => {
       <section className="px-6 pb-16">
         <div className="max-w-3xl mx-auto bg-gray-50 dark:bg-gray-800 rounded-xl p-6 text-center">
           <p className="text-gray-700 dark:text-gray-300 mb-3">
-            Still have questions? Our team is happy to help.
+            ShopEase is a portfolio project, not a real shop. Still have a question?
           </p>
           <Link
             to="/contact"
             className="inline-block bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-medium transition-colors"
           >
-            Contact Support
+            Use the contact form
           </Link>
         </div>
       </section>

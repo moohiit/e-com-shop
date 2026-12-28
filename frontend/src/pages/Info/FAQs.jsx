@@ -4,6 +4,10 @@ import InfoPage from "./InfoPage";
 
 const faqs = [
   {
+    q: "Is this a real shop?",
+    a: "No. ShopEase is a portfolio project. The products are samples, online payments run in Razorpay's test mode so no money moves, and nothing is shipped. The answers below describe how the store behaves when you try it.",
+  },
+  {
     q: "How do I place an order?",
     a: "Browse our catalog, add items to your cart, and proceed to checkout. You can pay online via Razorpay (UPI, cards, net banking) or choose Cash on Delivery where available.",
   },
@@ -43,7 +47,7 @@ const FAQs = () => {
   return (
     <InfoPage
       title="Frequently Asked Questions"
-      subtitle="Quick answers to the questions our customers ask most often."
+      subtitle="Quick answers about how the store works."
     >
       <div className="space-y-3">
         {faqs.map((faq, idx) => {

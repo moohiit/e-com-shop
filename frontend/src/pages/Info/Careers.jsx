@@ -1,42 +1,39 @@
 import { Link } from "react-router-dom";
 import InfoPage, { Section } from "./InfoPage";
+import { AUTHOR_NAME, AUTHOR_URL, REPO_URL } from "../../constants/site";
+
+const linkClass = "text-blue-600 dark:text-blue-400 hover:underline";
 
 const Careers = () => (
   <InfoPage
-    title="Careers at ShopEase"
-    subtitle="Help us build the future of e-commerce in India. We're always looking for curious, driven people to join our team."
+    title="Careers"
+    subtitle="ShopEase is a portfolio project, so there is no company behind it and nothing to apply for here."
   >
-    <Section heading="Why ShopEase?">
-      <ul className="list-disc list-inside space-y-1">
-        <li>Work on a fast-growing platform used by thousands of buyers and sellers.</li>
-        <li>Small teams, big ownership — your work ships every week.</li>
-        <li>Remote-friendly culture with regular team offsites.</li>
-        <li>Competitive compensation, ESOPs, and learning budgets.</li>
-      </ul>
-    </Section>
-
-    <Section heading="Open Roles">
+    <Section heading="Hiring a developer?">
       <p>
-        We don't have any open positions listed publicly right now, but we're always interested
-        in hearing from talented engineers, designers, product managers, and customer-success
-        specialists.
+        The store was designed and built by{" "}
+        <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
+          {AUTHOR_NAME}
+        </a>
+        , a full-stack developer. His site has his other work and how to reach him, and the code for
+        this project is on{" "}
+        <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
+          GitHub
+        </a>
+        .
       </p>
       <p>
-        Send your résumé and a short note about what you'd like to work on to{" "}
-        <a
-          href="mailto:careers@shopease.com"
-          className="text-blue-600 dark:text-blue-400 hover:underline"
-        >
-          careers@shopease.com
-        </a>
+        You can also write through the{" "}
+        <Link to="/contact" className={linkClass}>
+          contact form
+        </Link>
         .
       </p>
     </Section>
 
-    <Section heading="Are you a seller?">
+    <Section heading="Want to see the seller side?">
       <p>
-        If you'd like to sell your products on ShopEase instead, head over to our seller
-        application page.
+        Open the login page and choose the seller demo, or apply for a seller account of your own.
       </p>
       <Link
         to="/sell-on-shopease"

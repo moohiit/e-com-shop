@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import InfoPage, { Section } from "./InfoPage";
 
 const Terms = () => (
@@ -72,13 +73,10 @@ const Terms = () => (
 
     <Section heading="9. Contact">
       <p>
-        Questions about these terms? Reach us at{" "}
-        <a
-          href="mailto:legal@shopease.com"
-          className="text-blue-600 dark:text-blue-400 hover:underline"
-        >
-          legal@shopease.com
-        </a>
+        Questions about these terms? Send a message through the{" "}
+        <Link to="/contact" className="text-blue-600 dark:text-blue-400 hover:underline">
+          contact form
+        </Link>
         .
       </p>
     </Section>
