@@ -56,10 +56,10 @@ router.get('/:id', getProductById);
 // Update product
 router.put('/:id', protect, isSellerOrAdmin, updateProduct);
 
-// Soft delete product
+// Delete product (permanent)
 router.delete('/:id', protect, isSellerOrAdmin, deleteProduct);
 
-// Restore soft-deleted product
+// Hide or show a product (isActive)
 router.patch("/toggle/:id", protect, isSellerOrAdmin, toggleProductStatus);
 
 // Get products by category

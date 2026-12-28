@@ -6,6 +6,8 @@ import { useCreateProductMutation } from "../../features/products/productApiSlic
 import { useFetchCategoriesQuery } from "../../features/category/categoryApiSlice";
 import CategoryTreeSelect from "../../components/common/CategoryTreeSelect";
 import toast from "react-hot-toast";
+import { useIsDemo } from "../../features/demo/demo";
+import DemoNote from "../../components/common/DemoNote";
 
 function AddProduct() {
   const { data: response, isLoading: loadingCategories } =
@@ -15,6 +17,7 @@ function AddProduct() {
   const [createProduct, { isLoading: creating, isSuccess, error }] =
     useCreateProductMutation();
 
+  const isDemo = useIsDemo();
   const [uploading, setUploading] = useState(false);
   const [imageFiles, setImageFiles] = useState([]);
 
@@ -100,6 +103,13 @@ function AddProduct() {
       <h2 className="text-2xl font-bold mb-6 text-gray-800 dark:text-white">
         Add New Product
       </h2>
+
+      {isDemo && (
+        <DemoNote className="mb-5">
+          In the demo a new product is saved as a hidden draft: you can see, edit and delete it
+          under Manage Products, shoppers cannot, and it is removed for the next visitor.
+        </DemoNote>
+      )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         {/* Product Name */}

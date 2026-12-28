@@ -1,8 +1,10 @@
 import express from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import upload from "../middleware/upload.js";
 import { protect, isAdmin } from "../middleware/authMiddleware.js";
 import cloudinary from "../config/cloudinary.js";
+import DemoUpload from "../models/DemoUpload.js";
+import { refuseDemo } from "../demo/guard.js";
 
 const router = express.Router();
 
@@ -42,13 +44,33 @@ const getUploadFolder = (req, res, next) => {
     });
   }
 
+  // The shared demo seller may add pictures to its own draft products.
+  // Every other upload from a demo account is switched off.
+  if (req.user.isDemo && !(req.user.role === "seller" && folder === "products")) {
+    return refuseDemo(res);
+  }
+
   req.uploadFolder = folder;
   next();
 };
 
+// Files uploaded from a demo session are listed, so that they can be removed
+// from Cloudinary when the next demo session starts.
+const rememberDemoUploads = async (req, publicIds) => {
+  if (!req.user.isDemo) return;
+  try {
+    await DemoUpload.insertMany(
+      publicIds.map((publicId) => ({ publicId })),
+      { ordered: false }
+    );
+  } catch (error) {
+    console.error("Could not record a demo upload:", error.message);
+  }
+};
+
 // POST /api/upload/single
 router.post("/single", protect, uploadLimiter, getUploadFolder, (req, res, next) => {
-  upload.single("image")(req, res, (err) => {
+  upload.single("image")(req, res, async (err) => {
     if (err) {
       console.error("Upload error:", err);
       if (err.code === "LIMIT_FILE_SIZE") {
@@ -70,6 +92,8 @@ router.post("/single", protect, uploadLimiter, getUploadFolder, (req, res, next)
       });
     }
 
+    await rememberDemoUploads(req, [req.file.filename]);
+
     res.json({
       success: true,
       image: { imageUrl: req.file.path, publicId: req.file.filename },
@@ -80,7 +104,7 @@ router.post("/single", protect, uploadLimiter, getUploadFolder, (req, res, next)
 
 // POST /api/upload/multiple
 router.post("/multiple", protect, uploadLimiter, getUploadFolder, (req, res, next) => {
-  upload.array("images", 5)(req, res, (err) => {
+  upload.array("images", 5)(req, res, async (err) => {
     if (err) {
       console.error("Upload error:", err);
       if (err.code === "LIMIT_FILE_SIZE") {
@@ -106,6 +130,7 @@ router.post("/multiple", protect, uploadLimiter, getUploadFolder, (req, res, nex
       imageUrl: file.path,
       publicId: file.filename,
     }));
+    await rememberDemoUploads(req, urls.map((u) => u.publicId));
 
     res.json({
       success: true,

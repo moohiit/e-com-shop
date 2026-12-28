@@ -4,10 +4,10 @@ const populateCart = (query) =>
   query.populate({
     path: "items.product",
     select:
-      "name slug basePrice discountPercentage taxPercentage stock images categories ratingsAverage numReviews isActive seller",
+      "name slug basePrice discountPercentage taxPercentage stock images categories ratingsAverage numReviews isActive seller demoKey",
     populate: [
       { path: "categories", select: "name slug" },
-      { path: "seller", select: "name email" },
+      { path: "seller", select: "name" },
     ],
   });
 
@@ -54,7 +54,8 @@ export const syncCart = async (req, res) => {
 
     const populated = await populateCart(Cart.findById(cart._id));
 
-    res.json({ success: true, items: populated.items });
+    // A product that no longer exists (or is hidden) comes back empty.
+    res.json({ success: true, items: populated.items.filter((item) => item.product) });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

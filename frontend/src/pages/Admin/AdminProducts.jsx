@@ -5,12 +5,13 @@ import {
   useToggleProductMutation,
 } from "../../features/products/productApiSlice";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
-import { Link } from "react-router-dom";
 import ImageSlider from "../../components/common/ImageSlider";
 import { toast } from "react-hot-toast";
 import EditProductModal from "../../modals/EditProductModal";
 import { setSelectedProduct } from "../../features/products/productSlice";
 import { useDispatch } from "react-redux";
+import { useIsDemo, DEMO_HINT } from "../../features/demo/demo";
+import DemoNote from "../../components/common/DemoNote";
 
 function AdminProducts() {
   const dispatch = useDispatch();
@@ -25,6 +26,7 @@ function AdminProducts() {
     limit: 10,
   });
   const [showEditModal, setShowEditModal] = useState(false);
+  const isDemo = useIsDemo();
 
   const { data, isLoading, isError, refetch } =
     useFetchAllProductsAdminQuery(filters);
@@ -94,12 +96,6 @@ function AdminProducts() {
         <h2 className="text-xl font-semibold text-gray-800 dark:text-white">
           Manage Products (Admin)
         </h2>
-        <Link
-          to="/admin/add-product"
-          className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-        >
-          Add Product
-        </Link>
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -147,6 +143,10 @@ function AdminProducts() {
           <option value="popular">Most Popular</option>
         </select>
       </div>
+
+      {isDemo && (
+        <DemoNote className="mb-4">The demo admin can open every page and change nothing.</DemoNote>
+      )}
 
       {isLoading && <Loader2 className="animate-spin mx-auto" size={24} />}
       {isError && <p className="text-red-500">Failed to load products.</p>}
@@ -225,19 +225,25 @@ function AdminProducts() {
                   <div className="flex items-center gap-2 h-full">
                     <button
                       onClick={() => handleEditProduct(product)}
-                      className="text-blue-500 hover:text-blue-800"
+                      disabled={isDemo}
+                      title={isDemo ? DEMO_HINT : undefined}
+                      className="text-blue-500 hover:text-blue-800 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Pencil size={16} />
                     </button>
                     <button
                       onClick={() => handleDelete(product._id)}
-                      className="text-red-600 hover:text-red-800"
+                      disabled={isDemo}
+                      title={isDemo ? DEMO_HINT : undefined}
+                      className="text-red-600 hover:text-red-800 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Trash2 size={16} />
                     </button>
                     <button
                       onClick={() => handleProductStatus(product._id)}
-                      className="text-green-600 hover:text-green-800"
+                      disabled={isDemo}
+                      title={isDemo ? DEMO_HINT : undefined}
+                      className="text-green-600 hover:text-green-800 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {product.isActive ? "Deactivate" : "Activate"}
                     </button>

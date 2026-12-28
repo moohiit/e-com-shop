@@ -30,6 +30,9 @@ const userSchema = new mongoose.Schema(
     otp: { type: String },
     otpExpires: { type: Date },
     otpAttempts: { type: Number, default: 0 },
+    // One of the shared sample accounts behind the "demo" buttons on the login
+    // page (see backend/demo). Never set through sign-up or the admin panel.
+    isDemo: { type: Boolean, default: false },
   },
   {
     timestamps: true,
@@ -61,6 +64,7 @@ userSchema.methods.getSignedJwtToken = function () {
       isActive: this.isActive,
       isEmailVerified: this.isEmailVerified,
       avatar: this.avatar,
+      ...(this.isDemo ? { isDemo: true } : {}),
     },
     process.env.JWT_SECRET,
     { expiresIn: "30d" }

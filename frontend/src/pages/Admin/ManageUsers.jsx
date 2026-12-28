@@ -6,6 +6,8 @@ import {
 } from "../../features/admin/adminApi";
 import { Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
+import { useIsDemo, DEMO_HINT } from "../../features/demo/demo";
+import DemoNote from "../../components/common/DemoNote";
 
 function ManageUsers() {
   const [search, setSearch] = useState("");
@@ -23,6 +25,7 @@ function ManageUsers() {
   });
   const [deleteUser] = useAdminDeleteUserMutation();
   const [toggleUser] = useAdminToggleUserMutation();
+  const isDemo = useIsDemo();
 
   const handleDelete = async (id) => {
     if (window.confirm("Are you sure you want to delete this user?")) {
@@ -50,6 +53,12 @@ function ManageUsers() {
   return (
     <div className="p-4">
       <h1 className="text-2xl font-bold mb-4">Manage Users</h1>
+      {isDemo && (
+        <DemoNote className="mb-4">
+          The demo admin can open every page and change nothing. Names and emails of real
+          customers are hidden, and search covers the sample accounts only.
+        </DemoNote>
+      )}
 
       {/* Search, Sort */}
       <div className="flex flex-wrap items-center gap-4 mb-4">
@@ -137,13 +146,17 @@ function ManageUsers() {
                     <td className="p-3 text-right space-x-2">
                       <button
                         onClick={() => handleToggle(user._id)}
-                        className="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded text-xs"
+                        disabled={isDemo}
+                        title={isDemo ? DEMO_HINT : undefined}
+                        className="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded text-xs disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         {user.isActive ? "Deactivate" : "Reactivate"}
                       </button>
                       <button
                         onClick={() => handleDelete(user._id)}
-                        className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-xs"
+                        disabled={isDemo}
+                        title={isDemo ? DEMO_HINT : undefined}
+                        className="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded text-xs disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         Delete
                       </button>
@@ -179,13 +192,17 @@ function ManageUsers() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleToggle(user._id)}
-                    className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded text-xs"
+                    disabled={isDemo}
+                    title={isDemo ? DEMO_HINT : undefined}
+                    className="flex-1 bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-2 rounded text-xs disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     {user.isActive ? "Deactivate" : "Reactivate"}
                   </button>
                   <button
                     onClick={() => handleDelete(user._id)}
-                    className="flex-1 bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-xs"
+                    disabled={isDemo}
+                    title={isDemo ? DEMO_HINT : undefined}
+                    className="flex-1 bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded text-xs disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     Delete
                   </button>

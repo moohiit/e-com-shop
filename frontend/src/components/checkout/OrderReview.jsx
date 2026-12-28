@@ -21,6 +21,9 @@ import {
   Tag,
   Truck,
 } from "lucide-react";
+import RazorpayTestNote from "./RazorpayTestNote";
+import DemoNote from "../common/DemoNote";
+import { PLACEHOLDER_IMAGE } from "../../utils/images";
 
 const OrderReview = ({ onBack, selectedAddress }) => {
   const user = useSelector((state) => state.auth.user);
@@ -140,6 +143,9 @@ const OrderReview = ({ onBack, selectedAddress }) => {
 
   const isCOD = paymentMethod === "Cash on Delivery";
   const busy = isOrdering || isInitiating;
+  // The demo shopper can only order the sample catalogue (the server refuses
+  // anything else), so say which items are in the way before the button is used.
+  const notForDemo = user?.isDemo ? cartItems.filter((item) => !item.demoKey) : [];
 
   return (
     <div className="space-y-6">
@@ -196,7 +202,7 @@ const OrderReview = ({ onBack, selectedAddress }) => {
           return (
             <div key={item._id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
               <img
-                src={item.images?.[0]?.imageUrl || "/placeholder-image.jpg"}
+                src={item.images?.[0]?.imageUrl || PLACEHOLDER_IMAGE}
                 alt={item.name}
                 className="w-14 h-14 rounded-lg object-cover border border-gray-100 dark:border-gray-800 shrink-0"
               />
@@ -266,6 +272,16 @@ const OrderReview = ({ onBack, selectedAddress }) => {
         )}
       </div>
 
+      {!isCOD && <RazorpayTestNote />}
+
+      {notForDemo.length > 0 && (
+        <DemoNote>
+          The demo can only order the sample products. Remove{" "}
+          {notForDemo.map((item) => item.name).join(", ")} from your cart, or create a free
+          account to buy {notForDemo.length === 1 ? "it" : "them"}.
+        </DemoNote>
+      )}
+
       {/* Actions */}
       <div className="flex flex-col sm:flex-row justify-between gap-3">
         <button
@@ -278,7 +294,7 @@ const OrderReview = ({ onBack, selectedAddress }) => {
         <button
           type="button"
           onClick={handleOrderPlacement}
-          disabled={busy}
+          disabled={busy || notForDemo.length > 0}
           className="inline-flex items-center justify-center gap-2 px-8 py-3 bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 disabled:from-gray-400 disabled:to-gray-400 text-white rounded-lg font-semibold shadow-md hover:shadow-lg transition-all"
         >
           {busy ? (

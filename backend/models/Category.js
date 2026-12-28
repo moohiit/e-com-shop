@@ -31,6 +31,10 @@ const categorySchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+
+    // Set only on the sample categories created for the demo accounts
+    // (backend/demo/catalog.js); it is how they are found again.
+    demoKey: { type: String, unique: true, sparse: true },
   },
   { timestamps: true }
 );

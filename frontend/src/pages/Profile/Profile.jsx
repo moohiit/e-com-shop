@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { updateProfile as updateProfileAction } from "../../features/auth/authSlice";
 import { useUploadSingleImageMutation } from "../../features/upload/uploadApi";
+import { useIsDemo } from "../../features/demo/demo";
+import DemoNote from "../../components/common/DemoNote";
 import {
   useUpdateProfileMutation,
   useUpdateProfliePasswordMutation,
@@ -95,6 +97,7 @@ export default function Profile() {
   const [changePassword, { isLoading: updatingPassword }] = useUpdateProfliePasswordMutation();
   const [uploadImage, { isLoading: uploadingImage }] = useUploadSingleImageMutation();
 
+  const isDemo = useIsDemo();
   const role = user?.role || "user";
   const accent = roleAccent[role] || roleAccent.user;
   const strength = scorePassword(newPassword);
@@ -173,22 +176,24 @@ export default function Profile() {
                 </div>
               )}
             </div>
-            <label
-              title="Change profile picture"
-              className="absolute bottom-1 right-1 w-10 h-10 rounded-full bg-white text-gray-800 flex items-center justify-center cursor-pointer shadow-lg hover:scale-105 transition-transform"
-            >
-              <input
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={handleImageUpload}
-              />
-              {uploadingImage ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Camera size={16} />
-              )}
-            </label>
+            {!isDemo && (
+              <label
+                title="Change profile picture"
+                className="absolute bottom-1 right-1 w-10 h-10 rounded-full bg-white text-gray-800 flex items-center justify-center cursor-pointer shadow-lg hover:scale-105 transition-transform"
+              >
+                <input
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  onChange={handleImageUpload}
+                />
+                {uploadingImage ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Camera size={16} />
+                )}
+              </label>
+            )}
           </div>
 
           {/* Info */}
@@ -237,7 +242,9 @@ export default function Profile() {
                   Your personal details shown across ShopEase.
                 </p>
               </div>
-              {!editProfileMode ? (
+              {isDemo ? (
+                <DemoNote>The sample account's details are locked.</DemoNote>
+              ) : !editProfileMode ? (
                 <button
                   type="button"
                   onClick={() => setEditProfileMode(true)}
@@ -357,7 +364,9 @@ export default function Profile() {
                   Keep your account safe with a strong password.
                 </p>
               </div>
-              {!changePasswordMode ? (
+              {isDemo ? (
+                <DemoNote>The sample account has no password to change.</DemoNote>
+              ) : !changePasswordMode ? (
                 <button
                   type="button"
                   onClick={() => setChangePasswordMode(true)}

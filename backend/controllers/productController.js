@@ -1,11 +1,28 @@
 import slugify from "slugify";
 import mongoose from "mongoose";
-import Product from "../models/Product.js";
+import Product, { WITH_DEMO_DRAFTS } from "../models/Product.js";
 import Category from "../models/Category.js";
 import User from "../models/User.js";
+import DemoUpload from "../models/DemoUpload.js";
 import cloudinary from "../config/cloudinary.js";
+import { DEMO_REFUSAL, refuseDemo } from "../demo/guard.js";
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+/* ---------- The shared demo seller ---------- */
+// Whatever the demo seller creates is a "draft": saved, editable and visible
+// in its own seller pages, but hidden from the storefront and from everyone
+// else, and deleted when the next demo session starts. The sample catalogue
+// itself cannot be changed from a demo session.
+const MAX_DEMO_DRAFTS = 10;
+const isDemoSeller = (user) => Boolean(user?.isDemo) && user.role === "seller";
+
+/** The product with this id, including the demo seller's own drafts. */
+const findForEditing = (id, user) =>
+  isDemoSeller(user) ? Product.findOne({ _id: id, ...WITH_DEMO_DRAFTS }) : Product.findById(id);
+
+const demoMayChange = (product, user) =>
+  !user.isDemo || (product.isDemoDraft && product.seller.equals(user._id));
 
 const buildPriceFilter = (minPrice, maxPrice) => {
   const priceFilter = {};
@@ -35,9 +52,10 @@ const buildSortOption = (sort) => {
   }
 };
 
+// These routes are public, so a seller's email address is not part of them.
 const populateFields = [
   { path: "categories", select: "name slug" },
-  { path: "seller", select: "name email" },
+  { path: "seller", select: "name" },
 ];
 
 /* ---------- Create Product ---------- */
@@ -79,8 +97,31 @@ export const createProduct = async (req, res) => {
       }
     }
 
+    const draft = isDemoSeller(req.user);
+    if (draft) {
+      if (
+        typeof name !== "string" ||
+        typeof description !== "string" ||
+        name.length > 120 ||
+        description.length > 2000
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Keep the name under 120 characters and the description under 2000.",
+        });
+      }
+      const drafts = await Product.countDocuments({ seller: req.user._id, isDemoDraft: true });
+      if (drafts >= MAX_DEMO_DRAFTS) {
+        return res.status(400).json({
+          success: false,
+          message: `The demo keeps up to ${MAX_DEMO_DRAFTS} products of your own. Delete one to add another.`,
+        });
+      }
+    }
+
     const slug = slugify(name, { lower: true, strict: true });
-    if (await Product.findOne({ slug })) {
+    // A draft is never listed, so it may share its name with a real product.
+    if (!draft && (await Product.findOne({ slug }))) {
       return res
         .status(409)
         .json({ success: false, message: "Product slug already exists." });
@@ -99,6 +140,7 @@ export const createProduct = async (req, res) => {
       categories,
       variants,
       seller: req.user.id,
+      isDemoDraft: draft,
     });
 
     res.status(201).json({ success: true, product });
@@ -195,7 +237,10 @@ export const getAllProducts = (req, res) =>
   listProducts(req, res, { isActive: true, stock: { $gt: 0 } });
 export const getAllProductsAdmin = (req, res) => listProducts(req, res);
 export const getAllProductsBySeller = (req, res) =>
-  listProducts(req, res, { seller: req.user._id });
+  listProducts(req, res, {
+    seller: req.user._id,
+    ...(isDemoSeller(req.user) ? WITH_DEMO_DRAFTS : {}),
+  });
 
 /* ---------- Single Product ---------- */
 export const getProductById = async (req, res) => {
@@ -208,7 +253,8 @@ export const getProductById = async (req, res) => {
     const product = await Product.findById(req.params.id).populate(
       populateFields.concat({
         path: "seller",
-        select: "name email role avatar",
+        // isDemo tells the page whether chat with this seller is possible
+        select: "name role avatar isDemo",
       })
     );
     if (!product) {
@@ -225,7 +271,7 @@ export const getProductById = async (req, res) => {
 /* ---------- Update Product ---------- */
 export const updateProduct = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const product = await findForEditing(req.params.id, req.user);
     if (!product) {
       return res
         .status(404)
@@ -240,6 +286,7 @@ export const updateProduct = async (req, res) => {
         .status(403)
         .json({ success: false, message: "Not authorized." });
     }
+    if (!demoMayChange(product, req.user)) return refuseDemo(res);
 
     const fields = [
       "name",
@@ -272,7 +319,7 @@ export const updateProduct = async (req, res) => {
 /* ---------- Delete Product ---------- */
 export const deleteProduct = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const product = await findForEditing(req.params.id, req.user);
     if (!product)
       return res
         .status(404)
@@ -286,12 +333,17 @@ export const deleteProduct = async (req, res) => {
         .status(403)
         .json({ success: false, message: "Not authorized." });
     }
+    if (!demoMayChange(product, req.user)) return refuseDemo(res);
 
     // Image ids are supplied by the client when a product is saved, so a
     // product could point at somebody else's image. Only remove a file from
     // Cloudinary when nothing else in the store still uses it.
     for (const img of product.images) {
       if (typeof img.publicId !== "string" || !img.publicId) continue;
+      // A demo draft may only take down files a demo session uploaded.
+      if (product.isDemoDraft && !(await DemoUpload.exists({ publicId: img.publicId }))) {
+        continue;
+      }
       const usedElsewhere =
         (await Product.exists({ _id: { $ne: product._id }, "images.publicId": img.publicId })) ||
         (await Category.exists({ "image.publicId": img.publicId })) ||
@@ -301,9 +353,10 @@ export const deleteProduct = async (req, res) => {
         invalidate: true,
         resource_type: "image",
       });
+      if (product.isDemoDraft) await DemoUpload.deleteOne({ publicId: img.publicId });
     }
 
-    await Product.findByIdAndDelete(product._id);
+    await Product.deleteOne({ _id: product._id });
     res.json({ success: true, message: "Product deleted permanently." });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
@@ -313,7 +366,7 @@ export const deleteProduct = async (req, res) => {
 /* ---------- Toggle Status ---------- */
 export const toggleProductStatus = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const product = await findForEditing(req.params.id, req.user);
     if (!product)
       return res
         .status(404)
@@ -327,6 +380,7 @@ export const toggleProductStatus = async (req, res) => {
         .status(403)
         .json({ success: false, message: "Not authorized." });
     }
+    if (!demoMayChange(product, req.user)) return refuseDemo(res);
 
     product.isActive = !product.isActive;
     await product.save();
@@ -399,7 +453,7 @@ export const bulkUpdateStock = async (req, res) => {
         continue;
       }
 
-      const product = await Product.findById(productId);
+      const product = await findForEditing(productId, req.user);
       if (!product) {
         results.push({ productId, success: false, message: "Not found" });
         continue;
@@ -410,6 +464,10 @@ export const bulkUpdateStock = async (req, res) => {
         req.user.role !== "admin"
       ) {
         results.push({ productId, success: false, message: "Not authorized" });
+        continue;
+      }
+      if (!demoMayChange(product, req.user)) {
+        results.push({ productId, success: false, message: DEMO_REFUSAL.message });
         continue;
       }
 
@@ -454,6 +512,7 @@ export const getLowStockProducts = async (req, res) => {
     const baseQuery = {};
     if (req.user.role === "seller") {
       baseQuery.seller = req.user._id;
+      if (isDemoSeller(req.user)) Object.assign(baseQuery, WITH_DEMO_DRAFTS);
     }
 
     const products = await Product.find({

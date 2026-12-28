@@ -9,7 +9,9 @@ const wishlistKey = () => {
       const payload = JSON.parse(atob(token.split(".")[1]));
       if (payload?.id) return `wishlist_${payload.id}`;
     }
-  } catch {}
+  } catch {
+    // A token that cannot be read means nobody is signed in.
+  }
   return "wishlist_guest";
 };
 

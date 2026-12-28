@@ -1,5 +1,6 @@
 import PDFDocument from "pdfkit";
 import Order from "../models/Order.js";
+import { isDemoUserId, refuseDemo } from "../demo/guard.js";
 
 const formatCurrency = (amount) => `₹${Number(amount).toFixed(2)}`;
 
@@ -28,6 +29,12 @@ export const generateInvoice = async (req, res) => {
       order.user._id.toString() !== req.user._id.toString()
     ) {
       return res.status(403).json({ success: false, message: "Not authorized" });
+    }
+
+    // A PDF cannot be filtered the way a JSON response is, so a demo admin
+    // only gets the invoices of sample orders.
+    if (req.user.isDemo && !(await isDemoUserId(order.user?._id))) {
+      return refuseDemo(res);
     }
 
     const doc = new PDFDocument({ size: "A4", margin: 50 });

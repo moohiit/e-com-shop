@@ -1,6 +1,6 @@
 import SellerApplication from "../models/SellerApplication.js";
 import User from "../models/User.js";
-import sendEmail from "../utils/sendEmail.js";
+import { sendEmailInBackground } from "../utils/notify.js";
 import { sellerApplicationStatusEmail } from "../utils/emailTemplates.js";
 
 // User: Submit seller application
@@ -127,7 +127,7 @@ export const reviewApplication = async (req, res) => {
         application.businessName,
         adminNote
       );
-      await sendEmail(application.user.email, subject, html);
+      sendEmailInBackground(application.user.email, subject, html, "Seller application email");
     } catch (emailErr) {
       console.error("Seller application email failed:", emailErr.message);
     }

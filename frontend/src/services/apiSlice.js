@@ -16,5 +16,6 @@ export const apiSlice = createApi({
   reducerPath: "api",
   baseQuery,
   tagTypes: ["Product", "User", "Order", "Category", "Cart", "Addresses", "Review", "Return", "MyOrder", "AdminOrder", "SellerOrder", "Wishlist", "Conversation", "Message"],
-  endpoints: (builder) => ({}),
+  // Each feature adds its own endpoints with apiSlice.injectEndpoints().
+  endpoints: () => ({}),
 });

@@ -2,6 +2,13 @@ import crypto from "crypto";
 import User from "../models/User.js";
 import sendEmail from "../utils/sendEmail.js";
 import { str, EMAIL_RE } from "../utils/validate.js";
+import { DEMO_ACCOUNTS, DEMO_EMAIL_DOMAIN } from "../demo/catalog.js";
+import { prepareDemoWorld } from "../demo/world.js";
+import { refuseDemo } from "../demo/guard.js";
+
+/** Addresses on the demo domain belong to the sample accounts only. */
+const isDemoAddress = (email) =>
+  typeof email === "string" && email.toLowerCase().endsWith(`@${DEMO_EMAIL_DOMAIN}`);
 
 const MIN_PASSWORD_LENGTH = 6;
 const MAX_PASSWORD_LENGTH = 128;
@@ -75,6 +82,12 @@ export const registerUser = async (req, res) => {
       success: false,
       message: `Password must be ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters.`,
     });
+  }
+
+  if (isDemoAddress(email)) {
+    return res
+      .status(400)
+      .json({ success: false, message: "That email address cannot be used to sign up." });
   }
 
   // Sign-up can only ever create a shopper or a seller. Admin accounts are
@@ -178,12 +191,19 @@ export const loginUser = async (req, res) => {
       message: "Email not verified. Please verify your email.",
     });
   }
+  console.log(`User logged in: ${user.email}`);
+  return startSession(res, user);
+};
+
+/** Signs the user in: sets the cookie and sends the token and the profile. */
+const startSession = (res, user) => {
   const token = user.getSignedJwtToken();
   setTokenCookie(res, token);
-  console.log(`User logged in: ${user.email}`);
+  const demo = user.isDemo ? { isDemo: true } : {};
   return res.json({
     success: true,
     message: "Login successful",
+    ...demo,
     user: {
       _id: user._id,
       name: user.name,
@@ -191,9 +211,36 @@ export const loginUser = async (req, res) => {
       avatar: user.avatar,
       isEmailVerified: user.isEmailVerified,
       role: user.role,
+      ...demo,
     },
     token, // send token in response
   });
+};
+
+// POST /api/auth/demo  { role: "buyer" | "seller" | "admin" }
+// One-click entry to a shared sample account. The sample store is created the
+// first time this is called, and whatever earlier visitors changed is put
+// back before the session starts.
+export const demoLogin = async (req, res) => {
+  const role = req.body?.role;
+  if (typeof role !== "string" || !Object.hasOwn(DEMO_ACCOUNTS, role)) {
+    return res
+      .status(400)
+      .json({ success: false, message: "Choose the buyer, seller or admin demo." });
+  }
+
+  let world;
+  try {
+    world = await prepareDemoWorld();
+  } catch (error) {
+    console.error("Demo could not be prepared:", error);
+    return res.status(503).json({
+      success: false,
+      message: "The demo is not available right now. Please try again in a minute.",
+    });
+  }
+
+  return startSession(res, world.people[role]);
 };
 
 export const logoutUser = (req, res) => {
@@ -345,6 +392,9 @@ export const sendOtp = async (req, res) => {
         .status(404)
         .json({ success: false, message: "User not found" });
     }
+
+    // The sample accounts have no mailbox and no password to reset.
+    if (user.isDemo) return refuseDemo(res);
 
     // Cryptographically random 6-digit OTP
     const otp = crypto.randomInt(100000, 1000000).toString();

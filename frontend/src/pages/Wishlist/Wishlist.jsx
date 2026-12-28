@@ -13,6 +13,7 @@ import { addItem } from "../../features/cart/cartSlice";
 import { toast } from "react-hot-toast";
 import { Link } from "react-router-dom";
 import { Loader2, Heart } from "lucide-react";
+import { PLACEHOLDER_IMAGE } from "../../utils/images";
 
 function Wishlist() {
   const dispatch = useDispatch();
@@ -119,7 +120,7 @@ function Wishlist() {
             >
               <Link to={`/product/${item._id}`}>
                 <img
-                  src={item.images?.[0]?.imageUrl || "/placeholder-image.jpg"}
+                  src={item.images?.[0]?.imageUrl || PLACEHOLDER_IMAGE}
                   alt={item.name}
                   className="w-full h-48 object-cover"
                 />

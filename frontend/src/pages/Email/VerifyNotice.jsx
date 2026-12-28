@@ -1,5 +1,4 @@
 // pages/VerifyNotice.jsx
-import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useResendVerificationMutation } from '../../features/auth/authApi';

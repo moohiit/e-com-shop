@@ -1,16 +1,16 @@
 import { useState } from "react";
 import { useSelector } from "react-redux";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   useSubmitSellerApplicationMutation,
   useGetMyApplicationsQuery,
 } from "../../features/sellerApplication/sellerApplicationApi";
 import { toast } from "react-hot-toast";
 import { Loader2, Store, CheckCircle, XCircle, Clock } from "lucide-react";
+import DemoNote from "../../components/common/DemoNote";
 
 function ApplyAsSeller() {
   const { user } = useSelector((state) => state.auth);
-  const navigate = useNavigate();
   const [submitApplication, { isLoading: submitting }] = useSubmitSellerApplicationMutation();
   const { data: myApps, isLoading: loadingApps } = useGetMyApplicationsQuery(undefined, {
     skip: !user,
@@ -51,6 +51,20 @@ function ApplyAsSeller() {
         >
           Login to Apply
         </Link>
+      </div>
+    );
+  }
+
+  if (user.isDemo) {
+    return (
+      <div className="max-w-lg mx-auto p-8 text-center">
+        <Store size={48} className="mx-auto text-blue-600 mb-4" />
+        <h2 className="text-2xl font-bold mb-4">Become a Seller</h2>
+        <p className="text-gray-600 dark:text-gray-300 mb-4">
+          The sample shopper cannot send an application. To see the seller side, sign out and
+          choose the seller demo on the login page, or create an account of your own and apply.
+        </p>
+        <DemoNote />
       </div>
     );
   }

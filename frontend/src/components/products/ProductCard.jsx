@@ -11,6 +11,7 @@ import {
 } from "../../features/wishlist/wishlistSlice";
 import { toast } from "react-hot-toast";
 import { FREE_SHIPPING_THRESHOLD } from "../../utils/pricing";
+import { PLACEHOLDER_IMAGE } from "../../utils/images";
 
 const ProductCard = ({ product }) => {
   const dispatch = useDispatch();
@@ -68,7 +69,7 @@ const ProductCard = ({ product }) => {
         className="relative block overflow-hidden bg-gray-100 dark:bg-gray-800"
       >
         <LazyLoadImage
-          src={product.images?.[0]?.imageUrl || "/placeholder-image.jpg"}
+          src={product.images?.[0]?.imageUrl || PLACEHOLDER_IMAGE}
           alt={product.name}
           className="w-full h-56 object-cover transition-transform duration-500 group-hover:scale-110"
           effect=""

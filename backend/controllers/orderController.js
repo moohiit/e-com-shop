@@ -2,7 +2,7 @@ import Order from "../models/Order.js";
 import SellerOrder from "../models/SellerOrder.js";
 import Product from "../models/Product.js";
 import User from "../models/User.js";
-import sendEmail from "../utils/sendEmail.js";
+import { sendEmailInBackground } from "../utils/notify.js";
 import { orderConfirmationEmail, orderCancelledEmail } from "../utils/emailTemplates.js";
 import { processRefund } from "./refundController.js";
 import Address from "../models/Address.js";
@@ -14,6 +14,7 @@ import {
   releaseStock,
 } from "../utils/pricing.js";
 import { placeOrder, PAYMENT_COD } from "../utils/placeOrder.js";
+import { DEMO_ORDER_REFUSAL, onlySampleProducts } from "../demo/guard.js";
 
 // 🚀 Create Order with Seller Orders (cash on delivery)
 // Online payments never come through here: they go through
@@ -35,6 +36,11 @@ export const createOrder = async (req, res) => {
       return res
         .status(400)
         .json({ success: false, message: "Choose one of your saved addresses" });
+    }
+
+    // The shared demo shopper buys from the sample catalogue only.
+    if (req.user.isDemo && !(await onlySampleProducts(parsed.items.map((i) => i.product)))) {
+      return res.status(403).json(DEMO_ORDER_REFUSAL);
     }
 
     // Every price, the shipping fee and the total come from the database.
@@ -62,7 +68,7 @@ export const createOrder = async (req, res) => {
       const user = await User.findById(req.user._id).select("name email");
       if (user?.email) {
         const { subject, html } = orderConfirmationEmail(createdOrder, user.name);
-        await sendEmail(user.email, subject, html);
+        sendEmailInBackground(user.email, subject, html, "Order confirmation email");
       }
     } catch (emailErr) {
       console.error("Order confirmation email failed:", emailErr.message);
@@ -384,7 +390,7 @@ export const cancelOrderItem = async (req, res) => {
         const { subject, html } = orderCancelledEmail(
           order, user.name, orderItem.name, reason
         );
-        await sendEmail(user.email, subject, html);
+        sendEmailInBackground(user.email, subject, html, "Cancellation email");
       }
     } catch (emailErr) {
       console.error("Cancellation email failed:", emailErr.message);

@@ -33,7 +33,8 @@ export const reviewApiSlice = apiSlice.injectEndpoints({
     }),
 
     updateReview: builder.mutation({
-      query: ({ reviewId, productId, data }) => ({
+      // productId is not sent; it tells invalidatesTags which lists to refresh.
+      query: ({ reviewId, data }) => ({
         url: `/reviews/${reviewId}`,
         method: "PUT",
         body: data,
@@ -46,7 +47,7 @@ export const reviewApiSlice = apiSlice.injectEndpoints({
     }),
 
     deleteReview: builder.mutation({
-      query: ({ reviewId, productId }) => ({
+      query: ({ reviewId }) => ({
         url: `/reviews/${reviewId}`,
         method: "DELETE",
       }),

@@ -5,6 +5,8 @@ import {
 } from "../../features/sellerApplication/sellerApplicationApi";
 import { Loader2, CheckCircle, XCircle, Clock } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { useIsDemo, DEMO_HINT } from "../../features/demo/demo";
+import DemoNote from "../../components/common/DemoNote";
 
 export default function SellerApplications() {
   const [filter, setFilter] = useState("");
@@ -14,6 +16,7 @@ export default function SellerApplications() {
 
   const [reviewModal, setReviewModal] = useState(null); // { id, action }
   const [adminNote, setAdminNote] = useState("");
+  const isDemo = useIsDemo();
 
   const handleReview = async () => {
     try {
@@ -54,6 +57,12 @@ export default function SellerApplications() {
   return (
     <div className="p-4 space-y-6">
       <h1 className="text-2xl font-bold">Seller Applications</h1>
+      {isDemo && (
+        <DemoNote>
+          The demo admin can open every page and change nothing, so applications cannot be
+          approved or rejected here.
+        </DemoNote>
+      )}
 
       {/* Filters */}
       <div className="flex gap-2 flex-wrap">
@@ -108,13 +117,17 @@ export default function SellerApplications() {
                   <div className="flex flex-col gap-2">
                     <button
                       onClick={() => setReviewModal({ id: app._id, action: "Approved" })}
-                      className="bg-green-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-700"
+                      disabled={isDemo}
+                      title={isDemo ? DEMO_HINT : undefined}
+                      className="bg-green-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-700 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Approve
                     </button>
                     <button
                       onClick={() => setReviewModal({ id: app._id, action: "Rejected" })}
-                      className="bg-red-500 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-600"
+                      disabled={isDemo}
+                      title={isDemo ? DEMO_HINT : undefined}
+                      className="bg-red-500 text-white px-4 py-2 rounded-lg text-sm hover:bg-red-600 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       Reject
                     </button>

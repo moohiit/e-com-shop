@@ -12,7 +12,7 @@ export default function RoleBasedRedirect() {
     return <Navigate to="/admin/dashboard" replace />
   }
   if (user?.role === 'user') {
-    return <Navigate to="/user-dashboard" replace />
+    return <Navigate to="/my-orders" replace />
   }
   return <Home />
 }

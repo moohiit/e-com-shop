@@ -19,6 +19,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useGetMyOrdersQuery } from "../../features/order/orderApi";
+import { shortOrderId } from "../../utils/orderId";
 
 const STATUS_FILTERS = [
   "All",
@@ -119,7 +120,7 @@ function Orders() {
   const { data, isLoading, isError, error, refetch, isFetching } =
     useGetMyOrdersQuery({ page });
 
-  const orders = data?.orders || [];
+  const orders = useMemo(() => data?.orders || [], [data]);
   const totalPages = data?.totalPages || 1;
 
   const stats = useMemo(() => {
@@ -366,7 +367,7 @@ function Orders() {
                         Order ID
                       </p>
                       <p className="font-mono text-sm font-semibold text-gray-900 dark:text-white">
-                        #{String(order._id).substring(0, 10).toUpperCase()}
+                        #{shortOrderId(order._id)}
                       </p>
                     </div>
                   </div>

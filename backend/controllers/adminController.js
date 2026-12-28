@@ -3,6 +3,11 @@ import User from "../models/User.js";
 import Category from "../models/Category.js";
 import Order from "../models/Order.js";
 
+// Never part of an API response, not even for an admin.
+const PRIVATE_USER_FIELDS =
+  "-password -otp -otpExpires -otpAttempts -emailVerificationToken -emailVerificationExpires";
+const SORTABLE_USER_FIELDS = ["createdAt", "name", "email", "role"];
+
 // @desc    Get all users (admin only)
 export const getAllUsers = async (req, res) => {
   try {
@@ -22,8 +27,18 @@ export const getAllUsers = async (req, res) => {
       ];
     }
 
-    const sortBy = req.query.sortBy || "createdAt";
+    let sortBy = SORTABLE_USER_FIELDS.includes(req.query.sortBy)
+      ? req.query.sortBy
+      : "createdAt";
     const order = req.query.order === "asc" ? 1 : -1;
+
+    // A demo admin sees real accounts with their names and emails hidden.
+    // Searching or sorting by those fields would give them away, so for a
+    // demo admin a search covers the sample accounts only.
+    if (req.user.isDemo) {
+      if (req.query.keyword) query.isDemo = true;
+      sortBy = "createdAt";
+    }
 
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
@@ -31,7 +46,7 @@ export const getAllUsers = async (req, res) => {
 
     const total = await User.countDocuments(query);
     const users = await User.find(query)
-      .select("-password")
+      .select(PRIVATE_USER_FIELDS)
       .sort({ [sortBy]: order })
       .skip(skip)
       .limit(limit);
@@ -56,9 +71,7 @@ export const getAllUsers = async (req, res) => {
 // @desc    Get user by ID (admin only)
 export const getUserById = async (req, res) => {
   try {
-    const user = await User.findById({ _id: req.params.id }).select(
-      "-password"
-    );
+    const user = await User.findById(req.params.id).select(PRIVATE_USER_FIELDS);
     if (!user) {
       return res
         .status(404)
@@ -78,7 +91,7 @@ export const getUserById = async (req, res) => {
 export const updateUser = async (req, res) => {
   try {
     const { name, email, role, isActive } = req.body;
-    const user = await User.findById(req.params.id).select("-password");
+    const user = await User.findById(req.params.id).select(PRIVATE_USER_FIELDS);
     if (!user) {
       return res
         .status(404)

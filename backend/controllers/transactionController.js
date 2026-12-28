@@ -4,7 +4,7 @@ import Address from "../models/Address.js";
 import Transaction from "../models/Transaction.js";
 import SellerTransaction from "../models/SellerTransaction.js";
 import User from "../models/User.js";
-import sendEmail from "../utils/sendEmail.js";
+import { sendEmailInBackground } from "../utils/notify.js";
 import { orderConfirmationEmail } from "../utils/emailTemplates.js";
 import { isObjectId } from "../utils/validate.js";
 import {
@@ -15,6 +15,12 @@ import {
   toPaise,
 } from "../utils/pricing.js";
 import { placeOrder, PAYMENT_ONLINE } from "../utils/placeOrder.js";
+import {
+  DEMO_ORDER_REFUSAL,
+  onlySampleProducts,
+  razorpayIsInTestMode,
+  refuseDemo,
+} from "../demo/guard.js";
 
 const TRANSACTION_STATUSES = ["success", "pending", "failed", "refunded"];
 
@@ -71,6 +77,16 @@ export const initiateRazorpayPayment = async (req, res) => {
     const parsed = parseOrderItems(req.body.orderItems);
     if (parsed.error) {
       return res.status(400).json({ success: false, message: parsed.error });
+    }
+
+    // The shared demo shopper pays only while Razorpay runs on test keys (its
+    // orders are wiped, so they must never cost real money), and only for the
+    // sample catalogue.
+    if (req.user.isDemo) {
+      if (!razorpayIsInTestMode()) return refuseDemo(res);
+      if (!(await onlySampleProducts(parsed.items.map((i) => i.product)))) {
+        return res.status(403).json(DEMO_ORDER_REFUSAL);
+      }
     }
 
     const priced = await priceOrderItems(parsed.items);
@@ -156,6 +172,15 @@ export const verifyAndCreateOrder = async (req, res) => {
       return refuseAndRefund(res, 400, "The delivery address is not one of yours.", razorpayPaymentId);
     }
 
+    // 2b. The demo shopper: same two rules as when the payment was started
+    if (
+      req.user.isDemo &&
+      (!razorpayIsInTestMode() ||
+        !(await onlySampleProducts(parsed.items.map((i) => i.product))))
+    ) {
+      return refuseAndRefund(res, 403, "The demo can only order the sample products.", razorpayPaymentId);
+    }
+
     // 3. Price the cart on the server and compare it with what was collected
     const priced = await priceOrderItems(parsed.items);
     if (priced.error) {
@@ -196,7 +221,7 @@ export const verifyAndCreateOrder = async (req, res) => {
       const user = await User.findById(req.user._id).select("name email");
       if (user?.email) {
         const { subject, html } = orderConfirmationEmail(createdOrder, user.name);
-        await sendEmail(user.email, subject, html);
+        sendEmailInBackground(user.email, subject, html, "Order confirmation email");
       }
     } catch (emailErr) {
       console.error("Order confirmation email failed:", emailErr.message);

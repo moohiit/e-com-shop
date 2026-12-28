@@ -7,9 +7,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ShieldCheck,
-  Lock,
-  Smartphone,
 } from "lucide-react";
+import RazorpayTestNote from "./RazorpayTestNote";
 
 const paymentOptions = [
   {
@@ -141,15 +140,12 @@ const PaymentForm = ({ onBack, onNext }) => {
         })}
       </div>
 
-      {/* Security note */}
-      <div className="flex items-center gap-4 justify-center text-xs text-gray-500 dark:text-gray-400">
-        <span className="inline-flex items-center gap-1">
-          <Lock size={12} /> 256-bit SSL
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <ShieldCheck size={12} /> PCI DSS Compliant
-        </span>
-      </div>
+      {paymentMethod === "Online Payment" && <RazorpayTestNote />}
+
+      <p className="flex items-center gap-1.5 justify-center text-xs text-gray-500 dark:text-gray-400">
+        <ShieldCheck size={12} /> Card and UPI details are entered on Razorpay,
+        never on this site.
+      </p>
 
       {/* Actions */}
       <div className="flex justify-between gap-3 pt-2">

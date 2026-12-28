@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
@@ -17,7 +17,6 @@ import OrderReview from "../../components/checkout/OrderReview";
 import AddressList from "../../components/checkout/AddressList";
 import { useGetAddressesQuery } from "../../features/address/addressApiSlice";
 import { saveShippingAddress } from "../../features/cart/cartSlice";
-import { calculateCartPricing } from "../../utils/pricing";
 
 const STEPS = [
   { label: "Shipping", icon: MapPin },
@@ -35,9 +34,7 @@ const Checkout = () => {
   const [activeStep, setActiveStep] = useState(0);
   const [selectedAddress, setSelectedAddress] = useState(null);
   const [addingNew, setAddingNew] = useState(false);
-  const addresses = response?.addresses || [];
-
-  const { totalPrice, totalDiscount } = calculateCartPricing(items || []);
+  const addresses = useMemo(() => response?.addresses || [], [response]);
 
   // Auto-select default address
   useEffect(() => {

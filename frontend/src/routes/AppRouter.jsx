@@ -7,7 +7,7 @@ import BuyerRoute from "./BuyerRoute";
 import LoadingSpinner from "../components/common/LoadingSpinner";
 import SellerLayout from "../layouts/SellerLayout";
 import RoleBasedRedirect from "./RoleBasedRedirect";
-import AdminLayout from "../layouts/AdminLayout";;
+import AdminLayout from "../layouts/AdminLayout";
 
 
 const Home = lazy(() => import("../pages/Home/Home"));
@@ -18,7 +18,6 @@ const Checkout = lazy(() => import("../pages/Checkout/Checkout"));
 const Login = lazy(() => import("../pages/Auth/Login"));
 const Register = lazy(() => import("../pages/Auth/Register"));
 const Profile = lazy(() => import("../pages/Profile/Profile"));
-const Dashboard = lazy(() => import("../pages/Dashboard/Dashboard"));
 const About = lazy(() => import("../pages/About/About"));
 const Contact = lazy(() => import("../pages/Contact/Contact"));
 const Wishlist = lazy(() => import("../pages/Wishlist/Wishlist"));
@@ -110,7 +109,6 @@ export function AppRouter() {
           >
             <Route element={<BuyerRoute requireAuth />}>
               <Route path="checkout" element={<Checkout />} />
-              <Route path="user-dashboard" element={<Dashboard />} />
               <Route path="wishlist" element={<Wishlist />} />
               <Route path="my-orders" element={<Orders />} />
               <Route path="order/:id" element={<OrderDetails />} />

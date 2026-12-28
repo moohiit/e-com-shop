@@ -1,5 +1,21 @@
 import Address from "../models/Address.js";
 
+// What a person may set on an address. Anything else in the request (above
+// all `user`, which would hand the address to somebody else) is ignored.
+const ADDRESS_FIELDS = [
+  "fullName",
+  "mobileNumber",
+  "pincode",
+  "city",
+  "state",
+  "country",
+  "locality",
+  "flatOrBuilding",
+  "landmark",
+  "addressType",
+  "isDefault",
+];
+
 // Create Address
 export const createAddress = async (req, res) => {
   try {
@@ -56,7 +72,9 @@ export const updateAddress = async (req, res) => {
       await Address.updateMany({ user: req.user._id }, { isDefault: false });
     }
 
-    Object.assign(address, req.body);
+    for (const field of ADDRESS_FIELDS) {
+      if (req.body[field] !== undefined) address[field] = req.body[field];
+    }
     await address.save();
 
     res.status(200).json({ success: true, message: "Address updated successfully", address });

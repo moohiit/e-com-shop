@@ -25,6 +25,7 @@ import {
 } from "@mui/material";
 import { format } from "date-fns";
 import { toast } from "react-hot-toast";
+import { shortOrderId } from "../../utils/orderId";
 
 const statusColors = {
   Pending: "warning",
@@ -113,7 +114,7 @@ function SellerReturns() {
                       />
                     </Box>
                     <Typography variant="body2" color="text.secondary">
-                      Order: #{ret.order?._id?.substring(0, 8).toUpperCase()} | Requested:{" "}
+                      Order: #{shortOrderId(ret.order?._id)} | Requested:{" "}
                       {format(new Date(ret.createdAt), "MMM dd, yyyy")}
                     </Typography>
                     <Typography variant="body2" sx={{ mt: 0.5 }}>

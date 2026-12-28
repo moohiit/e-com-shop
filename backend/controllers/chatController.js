@@ -1,5 +1,8 @@
 import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
+import User from "../models/User.js";
+import { isObjectId } from "../utils/validate.js";
+import { refuseDemo } from "../demo/guard.js";
 
 // Get or create a conversation between two users (optionally about a product)
 export const getOrCreateConversation = async (req, res) => {
@@ -11,8 +14,28 @@ export const getOrCreateConversation = async (req, res) => {
       return res.status(400).json({ success: false, message: "Recipient ID is required" });
     }
 
+    if (!isObjectId(recipientId)) {
+      return res.status(400).json({ success: false, message: "Invalid recipient" });
+    }
+
     if (recipientId === userId.toString()) {
       return res.status(400).json({ success: false, message: "Cannot chat with yourself" });
+    }
+
+    const recipient = await User.findById(recipientId).select("isDemo");
+    if (!recipient) {
+      return res.status(404).json({ success: false, message: "Recipient not found" });
+    }
+
+    // The demo accounts are shared by everyone who tries the demo, so a chat
+    // never joins one of them with a real account: demo accounts talk to each
+    // other, and a real customer's message never lands in a shared inbox.
+    if (Boolean(recipient.isDemo) !== Boolean(req.user.isDemo)) {
+      if (req.user.isDemo) return refuseDemo(res);
+      return res.status(403).json({
+        success: false,
+        message: "This is a sample account, so it cannot receive messages.",
+      });
     }
 
     // Find existing conversation between these two users
@@ -140,9 +163,11 @@ export const sendMessage = async (req, res) => {
 
     const populated = await Message.findById(message._id).populate("sender", "name avatar role");
 
-    // Emit via socket if available
+    // Emit via socket if available. A demo account never causes a
+    // notification; its messages are simply there the next time the
+    // conversation is opened.
     const io = req.app.get("io");
-    if (io) {
+    if (io && !req.user.isDemo) {
       for (const participantId of conversation.participants) {
         if (participantId.toString() !== req.user._id.toString()) {
           io.to(`user:${participantId}`).emit("newMessage", {

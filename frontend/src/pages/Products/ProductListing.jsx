@@ -254,7 +254,7 @@ export default function ProductListing() {
 
   const products = productsData?.products || [];
   const pagination = productsData?.pagination || { total: 0, pages: 1, page: 1 };
-  const categories = categoriesData?.categories || [];
+  const categories = useMemo(() => categoriesData?.categories || [], [categoriesData]);
   const categoryTree = useMemo(() => buildCategoryTree(categories), [categories]);
 
   const activeChips = useMemo(() => {

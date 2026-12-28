@@ -184,15 +184,19 @@ const DashboardSidebar = ({
 
         {/* Footer — purchase mode + theme toggle + logout */}
         <div className="px-3 py-4 border-t border-gray-100 dark:border-gray-800 space-y-2">
-          <button
-            type="button"
-            onClick={enterPurchaseMode}
-            aria-label="Switch to purchase mode"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-md shadow-blue-500/20 transition-all"
-          >
-            <ShoppingBag size={18} />
-            <span>{purchaseMode ? "Purchase Mode Active" : "Switch to Purchase Mode"}</span>
-          </button>
+          {/* Shopping as a seller or admin is off for the demo accounts;
+              the shopper demo is the one that shops. */}
+          {!user?.isDemo && (
+            <button
+              type="button"
+              onClick={enterPurchaseMode}
+              aria-label="Switch to purchase mode"
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-md shadow-blue-500/20 transition-all"
+            >
+              <ShoppingBag size={18} />
+              <span>{purchaseMode ? "Purchase Mode Active" : "Switch to Purchase Mode"}</span>
+            </button>
+          )}
 
           <button
             type="button"

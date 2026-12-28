@@ -6,6 +6,8 @@ import {
 } from "../../features/products/productApiSlice";
 import { Loader2, Save, AlertTriangle, Package } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { useIsDemo, DEMO_HINT } from "../../features/demo/demo";
+import DemoNote from "../../components/common/DemoNote";
 
 function InventoryManagement() {
   const [tab, setTab] = useState("low-stock"); // "low-stock" | "all"
@@ -15,6 +17,9 @@ function InventoryManagement() {
   const { data: lowStockData, isLoading: lowLoading } = useGetLowStockProductsQuery();
   const { data: allData, isLoading: allLoading } = useFetchAllProductsSellerQuery(filters);
   const [bulkUpdateStock, { isLoading: saving }] = useBulkUpdateStockMutation();
+  const isDemo = useIsDemo();
+  // The demo seller can restock only the products it added itself.
+  const locked = (product) => isDemo && !product.isDemoDraft;
 
   const products = tab === "low-stock" ? lowStockData?.products : allData?.products;
   const isLoading = tab === "low-stock" ? lowLoading : allLoading;
@@ -60,6 +65,12 @@ function InventoryManagement() {
           </button>
         )}
       </div>
+
+      {isDemo && (
+        <DemoNote>
+          Stock of the sample catalogue is read-only. You can restock products you added yourself.
+        </DemoNote>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-2">
@@ -157,10 +168,13 @@ function InventoryManagement() {
                         min="0"
                         placeholder={product.stock}
                         value={stockEdits[product._id] ?? ""}
+                        disabled={locked(product)}
+                        title={locked(product) ? DEMO_HINT : undefined}
+                        aria-label={`New stock for ${product.name}`}
                         onChange={(e) =>
                           handleStockChange(product._id, e.target.value)
                         }
-                        className={`w-24 text-right px-2 py-1 border rounded dark:bg-gray-700 dark:border-gray-600 ${
+                        className={`w-24 text-right px-2 py-1 border rounded dark:bg-gray-700 dark:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed ${
                           isEdited ? "border-blue-500 ring-1 ring-blue-500" : ""
                         }`}
                       />

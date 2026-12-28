@@ -1,6 +1,7 @@
 import { razorpayInstance } from "../config/razorpay.js";
 import Order from "../models/Order.js";
 import Transaction from "../models/Transaction.js";
+import { DEMO_PAYMENT_PREFIX } from "../demo/catalog.js";
 
 /**
  * Process a Razorpay refund for a given order item.
@@ -48,6 +49,18 @@ export const processRefund = async (orderId, refundAmount, actor = null) => {
     });
     if (!transaction) {
       return { success: false, message: "No successful transaction found" };
+    }
+
+    // The sample orders of the demo accounts were never paid through
+    // Razorpay, so there is nothing to send back.
+    if (transaction.paymentId.startsWith(DEMO_PAYMENT_PREFIX)) {
+      return {
+        success: true,
+        refundId: `demo_refund_${Date.now()}`,
+        method: "original_payment",
+        message:
+          "This is a sample order, so no money moves. A real order is refunded to the original payment method within 5-7 business days.",
+      };
     }
 
     const refund = await razorpayInstance.payments.refund(

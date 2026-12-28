@@ -10,6 +10,15 @@ const authApiSlice = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ["User"],
     }),
+    // One-click entry to a shared sample account: role is "buyer", "seller" or "admin".
+    demoLogin: builder.mutation({
+      query: (role) => ({
+        url: "/auth/demo",
+        method: "POST",
+        body: { role },
+      }),
+      invalidatesTags: ["User"],
+    }),
     register: builder.mutation({
       query: (credentials) => ({
         url: "/auth/register",
@@ -119,6 +128,7 @@ const authApiSlice = apiSlice.injectEndpoints({
 
 export const {
   useLoginMutation,
+  useDemoLoginMutation,
   useRegisterMutation,
   useVerifyEmailMutation,
   useResendVerificationMutation,

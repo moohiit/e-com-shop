@@ -16,7 +16,8 @@ export default function BuyerRoute({ children, requireAuth = false }) {
     return <Navigate to="/auth/login" state={{ from: location }} replace />;
   }
 
-  if (user && user.role !== "user" && !purchaseMode) {
+  // The demo seller and admin never shop: their carts are switched off.
+  if (user && user.role !== "user" && (!purchaseMode || user.isDemo)) {
     const target =
       user.role === "seller" ? "/seller/dashboard" : "/admin/dashboard";
     return <Navigate to={target} replace />;

@@ -28,6 +28,7 @@ import {
   useUpdateSellerOrderItemStatusMutation,
   useCancelSellerOrderItemMutation,
 } from "../../features/order/sellerOrderApi";
+import { shortOrderId } from "../../utils/orderId";
 
 const statusStyles = {
   Processing:
@@ -314,7 +315,7 @@ function SellerOrderDetails() {
                   Order ID
                 </p>
                 <p className="font-mono text-lg font-bold">
-                  #{String(order._id).substring(0, 12).toUpperCase()}
+                  #{shortOrderId(order._id)}
                 </p>
               </div>
             </div>

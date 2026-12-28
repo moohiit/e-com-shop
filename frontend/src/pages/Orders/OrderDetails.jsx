@@ -33,6 +33,8 @@ import {
   ShoppingBag,
   Calendar,
 } from "lucide-react";
+import { PLACEHOLDER_IMAGE } from "../../utils/images";
+import { shortOrderId } from "../../utils/orderId";
 
 const STATUS_CONFIG = {
   Processing: { color: "blue", icon: Clock },
@@ -334,7 +336,7 @@ function OrderDetails() {
                     Order ID
                   </p>
                   <p className="font-mono text-lg font-bold">
-                    #{order._id.substring(0, 12).toUpperCase()}
+                    #{shortOrderId(order._id)}
                   </p>
                 </div>
               </div>
@@ -578,7 +580,7 @@ function OrderDetails() {
                           <img
                             src={
                               item.product?.images?.[0]?.imageUrl ||
-                              "/placeholder-image.jpg"
+                              PLACEHOLDER_IMAGE
                             }
                             alt={item.name}
                             className="w-20 h-20 md:w-24 md:h-24 rounded-xl object-cover border border-gray-100 dark:border-gray-800"
@@ -829,7 +831,7 @@ function OrderDetails() {
 
             <div className="flex gap-3 bg-gray-50 dark:bg-gray-800 rounded-xl p-3">
               <img
-                src={cancelDialog.product?.images?.[0]?.imageUrl || "/placeholder-image.jpg"}
+                src={cancelDialog.product?.images?.[0]?.imageUrl || PLACEHOLDER_IMAGE}
                 alt={cancelDialog.name}
                 className="w-14 h-14 rounded-lg object-cover"
               />
@@ -932,7 +934,7 @@ function OrderDetails() {
 
             <div className="flex gap-3 bg-gray-50 dark:bg-gray-800 rounded-xl p-3">
               <img
-                src={returnDialog.product?.images?.[0]?.imageUrl || "/placeholder-image.jpg"}
+                src={returnDialog.product?.images?.[0]?.imageUrl || PLACEHOLDER_IMAGE}
                 alt={returnDialog.name}
                 className="w-14 h-14 rounded-lg object-cover"
               />

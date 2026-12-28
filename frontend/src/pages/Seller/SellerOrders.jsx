@@ -21,6 +21,7 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { useGetSellerOrdersQuery } from "../../features/order/sellerOrderApi";
+import { shortOrderId } from "../../utils/orderId";
 
 const STATUS_FILTERS = [
   "All",
@@ -127,7 +128,7 @@ function SellerOrders() {
   const { data, isLoading, isError, error, refetch, isFetching } =
     useGetSellerOrdersQuery({ page });
 
-  const orders = data?.orders || [];
+  const orders = useMemo(() => data?.orders || [], [data]);
   const totalPages = data?.totalPages || 1;
 
   const stats = useMemo(() => {
@@ -355,7 +356,7 @@ function SellerOrders() {
                         Order ID
                       </p>
                       <p className="font-mono text-sm font-semibold text-gray-900 dark:text-white">
-                        #{String(order._id).substring(0, 10).toUpperCase()}
+                        #{shortOrderId(order._id)}
                       </p>
                     </div>
                   </div>

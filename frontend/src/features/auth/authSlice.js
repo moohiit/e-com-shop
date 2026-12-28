@@ -10,9 +10,11 @@ if (token) {
   try {
     const decoded = jwtDecode(token)
     const isExpired = decoded.exp * 1000 < Date.now()
-    if (!isExpired) user = decoded
+    // The token carries the user's id as "id"; the login response calls it
+    // "_id". Keep both so components can rely on either.
+    if (!isExpired) user = { ...decoded, _id: decoded.id }
     else localStorage.removeItem('token')
-  } catch (e) {
+  } catch {
     localStorage.removeItem('token')
   }
 }
@@ -51,7 +53,7 @@ const authSlice = createSlice({
       const user = action.payload.user;
       localStorage.setItem("token", token);
       state.token = token;
-      state.user = user;
+      state.user = user ? { ...user, id: user._id } : user;
     },
     updateProfile(state, action) {
       state.user = action.payload;

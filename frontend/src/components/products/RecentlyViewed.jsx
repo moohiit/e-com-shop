@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Rating from "../common/Rating";
+import { PLACEHOLDER_IMAGE } from "../../utils/images";
 
 function RecentlyViewed() {
   const [items, setItems] = useState([]);
@@ -27,7 +28,7 @@ function RecentlyViewed() {
             className="bg-white dark:bg-gray-800 rounded-lg shadow hover:shadow-md transition-shadow overflow-hidden"
           >
             <img
-              src={product.images?.[0]?.imageUrl || "/placeholder-image.jpg"}
+              src={product.images?.[0]?.imageUrl || PLACEHOLDER_IMAGE}
               alt={product.name}
               className="w-full h-32 object-cover"
             />

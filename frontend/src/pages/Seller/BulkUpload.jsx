@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useBulkUploadProductsMutation } from "../../features/products/productApiSlice";
 import { Upload, Download, Loader2, CheckCircle, XCircle } from "lucide-react";
 import { toast } from "react-hot-toast";
+import { useIsDemo } from "../../features/demo/demo";
+import DemoNote from "../../components/common/DemoNote";
 
 function BulkUpload() {
   const [file, setFile] = useState(null);
@@ -27,8 +29,9 @@ function BulkUpload() {
     }
   };
 
+  const isDemo = useIsDemo();
+
   const handleDownloadTemplate = () => {
-    const token = localStorage.getItem("token");
     window.open(`/api/product/bulk-upload/template`, "_blank");
   };
 
@@ -65,9 +68,16 @@ function BulkUpload() {
           )}
         </div>
 
+        {isDemo && (
+          <DemoNote>
+            Bulk upload is switched off in the demo. You can download the template, or add single
+            products from Add Product.
+          </DemoNote>
+        )}
+
         <button
           onClick={handleUpload}
-          disabled={!file || isLoading}
+          disabled={!file || isLoading || isDemo}
           className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 disabled:opacity-50 flex items-center justify-center gap-2"
         >
           {isLoading ? (

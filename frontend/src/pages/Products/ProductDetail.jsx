@@ -56,7 +56,9 @@ const addToRecentlyViewed = (product) => {
       "recentlyViewed",
       JSON.stringify(filtered.slice(0, 12))
     );
-  } catch {}
+  } catch {
+    // Storage is full or unavailable: the list is a convenience, skip it.
+  }
 };
 
 const TRUST_BADGES = [
@@ -576,7 +578,11 @@ function ProductDetail() {
                       </p>
                     </div>
                   </div>
-                  {user && user._id !== seller._id && (
+                  {/* The sample accounts only chat with each other: a real
+                      customer's message must not land in a shared inbox. */}
+                  {user &&
+                    user._id !== seller._id &&
+                    Boolean(user.isDemo) === Boolean(seller.isDemo) && (
                     <button
                       type="button"
                       onClick={async () => {
@@ -586,8 +592,8 @@ function ProductDetail() {
                             productId: product._id,
                           }).unwrap();
                           navigate("/chat");
-                        } catch {
-                          toast.error("Failed to start chat");
+                        } catch (err) {
+                          toast.error(err?.data?.message || "Failed to start chat");
                         }
                       }}
                       className="inline-flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 font-medium px-3 py-1.5 rounded-lg border border-blue-200 dark:border-blue-900 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors"

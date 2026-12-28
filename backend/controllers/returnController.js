@@ -5,7 +5,8 @@ import SellerOrder from "../models/SellerOrder.js";
 import Product from "../models/Product.js";
 import User from "../models/User.js";
 import { processRefund } from "./refundController.js";
-import sendEmail from "../utils/sendEmail.js";
+import { sendEmailInBackground } from "../utils/notify.js";
+import { isDemoUserId, refuseDemo } from "../demo/guard.js";
 import { orderCancelledEmail } from "../utils/emailTemplates.js";
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
@@ -144,6 +145,12 @@ export const approveReturn = async (req, res) => {
       return res.status(403).json({ success: false, message: "Not authorized." });
     }
 
+    // The shared demo seller may answer the sample returns, but not a return
+    // requested by a real customer.
+    if (req.user.isDemo && !(await isDemoUserId(returnRequest.user))) {
+      return refuseDemo(res);
+    }
+
     if (returnRequest.status !== "Pending") {
       return res.status(400).json({ success: false, message: "Return request is not pending." });
     }
@@ -217,7 +224,7 @@ export const approveReturn = async (req, res) => {
             returnRequest.itemName,
             `Return approved — refund of ₹${returnRequest.refundAmount.toFixed(2)} will be processed`
           );
-          await sendEmail(buyer.email, subject, html);
+          sendEmailInBackground(buyer.email, subject, html, "Return approval email");
         }
       } catch (emailErr) {
         console.error("Return approval email failed:", emailErr.message);
@@ -247,6 +254,10 @@ export const rejectReturn = async (req, res) => {
 
     if (returnRequest.seller.toString() !== req.user._id.toString()) {
       return res.status(403).json({ success: false, message: "Not authorized." });
+    }
+
+    if (req.user.isDemo && !(await isDemoUserId(returnRequest.user))) {
+      return refuseDemo(res);
     }
 
     if (returnRequest.status !== "Pending") {

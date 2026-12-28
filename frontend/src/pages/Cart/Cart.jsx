@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useSelector, useDispatch } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -38,6 +38,7 @@ import {
   AlertTriangle,
   Package,
 } from "lucide-react";
+import { PLACEHOLDER_IMAGE } from "../../utils/images";
 
 function Cart() {
   const { user } = useSelector((state) => state.auth);
@@ -198,12 +199,7 @@ function Cart() {
           {/* Cart items */}
           <div className="lg:col-span-8 space-y-4">
             {cartItems.map((item) => {
-              const {
-                basePriceLine: basePrice,
-                discountAmountLine: discountAmount,
-                taxAmountLine: taxAmount,
-                itemTotal,
-              } = calculateLinePricing(item);
+              const { itemTotal } = calculateLinePricing(item);
               const unitFinal = Number(item.finalPrice ?? item.basePrice ?? 0);
               const hasDiscount = (item.discountPercentage || 0) > 0;
 
@@ -219,7 +215,7 @@ function Cart() {
                       className="shrink-0"
                     >
                       <img
-                        src={item.images?.[0]?.imageUrl || "/placeholder-image.jpg"}
+                        src={item.images?.[0]?.imageUrl || PLACEHOLDER_IMAGE}
                         alt={item.name}
                         className="w-24 h-24 md:w-28 md:h-28 rounded-xl object-cover border border-gray-100 dark:border-gray-800"
                       />

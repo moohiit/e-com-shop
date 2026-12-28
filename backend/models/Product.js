@@ -110,6 +110,14 @@ const productSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+
+    // --- Demo accounts (backend/demo) ---
+    // Set only on the sample products; it is how they are found again.
+    demoKey: { type: String, unique: true, sparse: true },
+    // A product somebody created while signed in as the shared demo seller.
+    // It is hidden from everyone else (see the query hook below) and deleted
+    // when the next visitor starts a demo session.
+    isDemoDraft: { type: Boolean, default: false },
   },
   {
     timestamps: true,
@@ -148,9 +156,29 @@ productSchema.pre("save", function (next) {
   next();
 });
 
+// Demo drafts are left out of every query unless the query asks about
+// isDemoDraft itself. A listing, search, product page, cart or order therefore
+// cannot show one by accident; code that means to reach them spreads
+// WITH_DEMO_DRAFTS into its filter.
+const hideDemoDrafts = function () {
+  if (!Object.hasOwn(this.getFilter(), "isDemoDraft")) {
+    this.where({ isDemoDraft: { $ne: true } });
+  }
+};
+productSchema.pre(
+  ["find", "findOne", "countDocuments", "distinct", "findOneAndUpdate", "findOneAndDelete"],
+  hideDemoDrafts
+);
+productSchema.pre("aggregate", function () {
+  this.pipeline().unshift({ $match: { isDemoDraft: { $ne: true } } });
+});
+
 /* ---------- Indexes ---------- */
 productSchema.index({ isActive: 1, categories: 1 });
 productSchema.index({ name: "text", description: "text" });
+
+/** Add to a Product filter to include demo drafts in the result. */
+export const WITH_DEMO_DRAFTS = { isDemoDraft: { $in: [true, false, null] } };
 
 const Product = mongoose.model("Product", productSchema);
 export default Product;

@@ -15,6 +15,7 @@ import {
   Home,
 } from "lucide-react";
 import { logoutUser } from "../features/auth/authSlice";
+import DemoBanner from "../components/common/DemoBanner";
 import DashboardSidebar from "../components/common/DashboardSidebar";
 
 export default function SellerLayout() {
@@ -93,6 +94,7 @@ export default function SellerLayout() {
 
       {/* Main */}
       <main className="flex-1 min-w-0 h-screen overflow-y-auto pt-16 md:pt-0 px-4 md:px-6 py-6">
+        <DemoBanner className="rounded-xl border mb-4 md:mt-6" />
         <Outlet />
       </main>
     </div>

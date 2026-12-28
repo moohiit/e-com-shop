@@ -8,6 +8,7 @@ import {
 import StarRatingInput from "./StarRatingInput";
 import toast from "react-hot-toast";
 import { Loader2 } from "lucide-react";
+import DemoNote from "../common/DemoNote";
 
 const ReviewForm = ({ productId }) => {
   const { user } = useSelector((state) => state.auth);
@@ -40,6 +41,17 @@ const ReviewForm = ({ productId }) => {
           </a>{" "}
           to write a review.
         </p>
+      </div>
+    );
+  }
+
+  if (user.isDemo) {
+    return (
+      <div className="bg-gray-50 dark:bg-gray-800 rounded-lg p-6 text-center">
+        <DemoNote>
+          Reviews are public, so the sample accounts cannot post them. Create a free account to
+          write one.
+        </DemoNote>
       </div>
     );
   }

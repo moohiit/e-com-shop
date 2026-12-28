@@ -27,6 +27,7 @@ export const setupSocket = (server, app) => {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       socket.userId = decoded.id;
       socket.userName = decoded.name;
+      socket.isDemo = Boolean(decoded.isDemo);
       next();
     } catch {
       next(new Error("Invalid token"));
@@ -54,16 +55,25 @@ export const setupSocket = (server, app) => {
       socket.leave(`conversation:${conversationId}`);
     });
 
-    // Typing indicators — only broadcast to rooms the user has joined
-    socket.on("typing", ({ conversationId }) => {
-      socket.to(`conversation:${conversationId}`).emit("userTyping", {
+    // Typing indicators go only to a conversation this socket has joined
+    // (joining checks that the user takes part in it). The shared demo
+    // accounts send none: nothing is ever pushed because of a demo account.
+    const mayAnnounce = (payload) =>
+      !socket.isDemo &&
+      typeof payload?.conversationId === "string" &&
+      socket.rooms.has(`conversation:${payload.conversationId}`);
+
+    socket.on("typing", (payload) => {
+      if (!mayAnnounce(payload)) return;
+      socket.to(`conversation:${payload.conversationId}`).emit("userTyping", {
         userId: socket.userId,
         userName: socket.userName,
       });
     });
 
-    socket.on("stopTyping", ({ conversationId }) => {
-      socket.to(`conversation:${conversationId}`).emit("userStopTyping", {
+    socket.on("stopTyping", (payload) => {
+      if (!mayAnnounce(payload)) return;
+      socket.to(`conversation:${payload.conversationId}`).emit("userStopTyping", {
         userId: socket.userId,
       });
     });

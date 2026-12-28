@@ -40,9 +40,12 @@ const Navbar = () => {
   const [purchaseMode, , togglePurchaseMode] = usePurchaseMode();
 
   // Only show purchase-mode toggle for seller and admin
-  const isNonUserRole = user?.role === "seller" || user?.role === "admin";
+  // (not for the demo seller and admin, whose carts are switched off)
+  const isNonUserRole =
+    (user?.role === "seller" || user?.role === "admin") && !user?.isDemo;
   // Show shopping UI when: (a) user is role=user, or (b) purchase mode is on
-  const showShoppingUI = !user || user.role === "user" || purchaseMode;
+  const showShoppingUI =
+    !user || user.role === "user" || (purchaseMode && !user.isDemo);
 
   const handleLogout = () => {
     try {

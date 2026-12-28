@@ -20,6 +20,9 @@ process.env.SMTP_PORT = '1';
 process.env.EMAIL_USER = 'vitest@example.test';
 process.env.EMAIL_PASS = 'vitest';
 process.env.CONTACT_EMAIL = 'vitest@example.test';
+process.env.MAIL_FROM = 'ShopEase <vitest@example.test>';
+process.env.RESEND_API_KEY = '';
+process.env.KEEP_ALIVE_URLS = '';
 
 // Stand-ins for everything that would leave this machine.
 vi.mock('../utils/sendEmail.js', () => ({ default: vi.fn(async () => {}) }));
@@ -34,7 +37,10 @@ vi.mock('../config/razorpay.js', () => ({
 vi.mock('../config/cloudinary.js', () => ({
   default: {
     config: vi.fn(),
-    uploader: { destroy: vi.fn(async () => ({ result: 'ok' })) },
+    uploader: {
+      destroy: vi.fn(async () => ({ result: 'ok' })),
+      upload: vi.fn(),
+    },
   },
 }));
 
@@ -50,6 +56,11 @@ afterEach(async () => {
   // Every test starts from an empty database
   const collections = await mongoose.connection.db.collections();
   await Promise.all(collections.map((c) => c.deleteMany({})));
+  // The list of demo accounts is cached in memory; the accounts are gone.
+  // (Imported here, not at the top: no backend file may load before the
+  // environment above is in place.)
+  const { forgetDemoUserIds } = await import('../demo/guard.js');
+  forgetDemoUserIds();
   vi.clearAllMocks();
 });
 

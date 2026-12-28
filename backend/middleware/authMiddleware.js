@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { applyDemoRules } from '../demo/guard.js';
 
 export const protect = async (req, res, next) => {
   let token = null;
@@ -39,10 +40,15 @@ export const protect = async (req, res, next) => {
     }
 
     req.user = user;
-    next();
   } catch (error) {
     return res.status(401).json({ success: false, message: 'Not authorized, token failed' });
   }
+
+  // The shared demo accounts are open to anyone: most writes are refused and
+  // other people's personal details are hidden (see demo/guard.js).
+  if (req.user.isDemo && !(await applyDemoRules(req, res))) return;
+
+  next();
 };
 
 export const isAdmin = (req, res, next) => {

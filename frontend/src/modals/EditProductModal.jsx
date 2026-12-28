@@ -28,7 +28,6 @@ function EditProductModal({ onClose }) {
     clearErrors,
     formState: { errors },
     reset,
-    setValue,
   } = useForm({
     defaultValues: {
       name: product?.name || "",

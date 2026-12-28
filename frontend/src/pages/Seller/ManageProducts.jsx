@@ -11,6 +11,8 @@ import { toast } from "react-hot-toast";
 import EditProductModal from "../../modals/EditProductModal";
 import { setSelectedProduct } from "../../features/products/productSlice";
 import { useDispatch } from "react-redux";
+import { useIsDemo, DEMO_HINT } from "../../features/demo/demo";
+import DemoNote from "../../components/common/DemoNote";
 
 function ManageProducts() {
   const dispatch = useDispatch();
@@ -25,6 +27,9 @@ function ManageProducts() {
     limit: 10,
   });
   const [showEditModal, setShowEditModal] = useState(false);
+  const isDemo = useIsDemo();
+  // The demo seller can change only the products it added itself.
+  const locked = (product) => isDemo && !product.isDemoDraft;
 
   const { data, isLoading, isError, refetch } =
     useFetchAllProductsSellerQuery(filters);
@@ -148,6 +153,13 @@ function ManageProducts() {
         </select>
       </div>
 
+      {isDemo && (
+        <DemoNote className="mb-4">
+          The sample catalogue is read-only. Products you add are yours to edit and delete; they
+          stay hidden from the storefront and are removed for the next visitor.
+        </DemoNote>
+      )}
+
       {isLoading && <Loader2 className="animate-spin mx-auto" size={24} />}
       {isError && <p className="text-red-500">Failed to load products.</p>}
 
@@ -196,6 +208,11 @@ function ManageProducts() {
                 </td>
                 <td className="p-2 text-gray-800 dark:text-gray-200">
                   {product.name}
+                  {product.isDemoDraft && (
+                    <span className="ml-2 inline-block text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                      Hidden draft
+                    </span>
+                  )}
                 </td>
                 <td className="p-2 text-gray-800 dark:text-gray-200">
                   ₹{product.basePrice}
@@ -216,22 +233,27 @@ function ManageProducts() {
                   {product.isActive ? "Active" : "Inactive"}
                 </td>
                 <td className="p-2 text-gray-800 dark:text-gray-200">
-                  <div className="flex items-center gap-2 h-full">
+                  <div className="flex items-center gap-2 h-full" title={locked(product) ? DEMO_HINT : undefined}>
                     <button
                       onClick={() => handleEditProduct(product)}
-                      className="text-blue-500 hover:text-blue-800"
+                      disabled={locked(product)}
+                      aria-label="Edit product"
+                      className="text-blue-500 hover:text-blue-800 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Pencil size={16} />
                     </button>
                     <button
                       onClick={() => handleDelete(product._id)}
-                      className="text-red-600 hover:text-red-800"
+                      disabled={locked(product)}
+                      aria-label="Delete product"
+                      className="text-red-600 hover:text-red-800 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       <Trash2 size={16} />
                     </button>
                     <button
                       onClick={() => handleProductStatus(product._id)}
-                      className="text-green-600 hover:text-green-800"
+                      disabled={locked(product)}
+                      className="text-green-600 hover:text-green-800 disabled:opacity-40 disabled:cursor-not-allowed"
                     >
                       {product.isActive ? "Deactivate" : "Activate"}
                     </button>

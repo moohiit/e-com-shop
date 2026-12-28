@@ -2,7 +2,8 @@ import SellerOrder from "../models/SellerOrder.js";
 import Order from "../models/Order.js";
 import Product from "../models/Product.js";
 import User from "../models/User.js";
-import sendEmail from "../utils/sendEmail.js";
+import { sendEmailInBackground } from "../utils/notify.js";
+import { isDemoUserId, refuseDemo } from "../demo/guard.js";
 import {
   orderShippedEmail,
   orderDeliveredEmail,
@@ -137,6 +138,12 @@ export const updateSellerOrderItemStatus = async (req, res) => {
       });
     }
 
+    // The shared demo seller may work through the sample orders, but not an
+    // order placed by a real customer.
+    if (req.user.isDemo && !(await isDemoUserId(sellerOrder.user))) {
+      return refuseDemo(res);
+    }
+
     const orderItem = sellerOrder.items.find(
       (item) => item.product.toString() === productId
     );
@@ -208,7 +215,7 @@ export const updateSellerOrderItemStatus = async (req, res) => {
           const emailFn = status === "Shipped" ? orderShippedEmail : orderDeliveredEmail;
           const refreshedOrder = await Order.findById(sellerOrder.order);
           const { subject, html } = emailFn(refreshedOrder, buyer.name, orderItem.name);
-          await sendEmail(buyer.email, subject, html);
+          sendEmailInBackground(buyer.email, subject, html, "Status update email");
         }
       }
     } catch (emailErr) {
@@ -251,6 +258,10 @@ export const cancelSellerOrderItem = async (req, res) => {
         success: false,
         message: "Order not found or not authorized",
       });
+    }
+
+    if (req.user.isDemo && !(await isDemoUserId(sellerOrder.user))) {
+      return refuseDemo(res);
     }
 
     const orderItem = sellerOrder.items.find(
@@ -311,7 +322,7 @@ export const cancelSellerOrderItem = async (req, res) => {
         const { subject, html } = orderCancelledEmail(
           refreshedOrder, buyer.name, orderItem.name, reason
         );
-        await sendEmail(buyer.email, subject, html);
+        sendEmailInBackground(buyer.email, subject, html, "Cancellation email");
       }
     } catch (emailErr) {
       console.error("Cancellation email failed:", emailErr.message);

@@ -13,17 +13,36 @@ import {
   AlertCircle,
   MailWarning,
   ArrowRight,
+  ShoppingBag,
+  Store,
+  ShieldCheck,
 } from "lucide-react";
 import {
   useLoginMutation,
+  useDemoLoginMutation,
   useResendVerificationMutation,
 } from "../../features/auth/authApi";
 import { loginSuccess } from "../../features/auth/authSlice";
-import { reloadCartForUser } from "../../features/cart/cartSlice";
-import { reloadWishlistForUser } from "../../features/wishlist/wishlistSlice";
+import { clearCart, reloadCartForUser } from "../../features/cart/cartSlice";
+import {
+  reloadWishlistForUser,
+  setWishlistFromServer,
+} from "../../features/wishlist/wishlistSlice";
+import { wishlistApiSlice } from "../../features/wishlist/wishlistApiSlice";
+import { apiSlice } from "../../services/apiSlice";
+import { clearPurchaseMode } from "../../hooks/usePurchaseMode";
+
+// The sample accounts anyone can enter with one click, and where each lands.
+const DEMO_ROLES = [
+  { role: "buyer", label: "Shopper demo", icon: ShoppingBag, home: "/" },
+  { role: "seller", label: "Seller demo", icon: Store, home: "/seller/dashboard" },
+  { role: "admin", label: "Admin demo", icon: ShieldCheck, home: "/admin/dashboard" },
+];
 
 const Login = () => {
   const [login, { isLoading }] = useLoginMutation();
+  const [demoLogin] = useDemoLoginMutation();
+  const [demoStarting, setDemoStarting] = useState(null);
   const [resendVerification, { isLoading: isResending }] =
     useResendVerificationMutation();
 
@@ -64,6 +83,33 @@ const Login = () => {
       }
       const backendError = err?.data?.message || err?.message || "Login failed";
       toast.error(backendError);
+    }
+  };
+
+  const startDemo = async ({ role, home }) => {
+    setDemoStarting(role);
+    try {
+      const response = await demoLogin(role).unwrap();
+      // Nothing cached from an earlier session may show up in this one.
+      dispatch(apiSlice.util.resetApiState());
+      clearPurchaseMode();
+      dispatch(loginSuccess(response));
+      // The server has just reset the sample account; start from its state
+      // instead of whatever this browser kept from a previous demo session.
+      dispatch(clearCart());
+      dispatch(setWishlistFromServer([]));
+      if (role === "buyer") {
+        const wishlist = await dispatch(
+          wishlistApiSlice.endpoints.getWishlist.initiate(undefined, { forceRefetch: true })
+        );
+        dispatch(setWishlistFromServer(wishlist.data?.products || []));
+      }
+      toast.success("You're in. This is a sample account with sample data.");
+      navigate(home);
+    } catch (err) {
+      toast.error(err?.data?.message || "The demo could not be started. Please try again.");
+    } finally {
+      setDemoStarting(null);
     }
   };
 
@@ -203,6 +249,46 @@ const Login = () => {
           </>
         )}
       </motion.button>
+
+      {/* One-click demo accounts */}
+      <div>
+        <div className="relative my-1">
+          <div className="absolute inset-0 flex items-center" aria-hidden="true">
+            <div className="w-full border-t border-gray-200 dark:border-gray-700" />
+          </div>
+          <div className="relative flex justify-center">
+            <span className="px-2 bg-white dark:bg-gray-800 text-xs text-gray-500 dark:text-gray-400">
+              or look around first
+            </span>
+          </div>
+        </div>
+        <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {DEMO_ROLES.map((demo) => {
+            const Icon = demo.icon;
+            const starting = demoStarting === demo.role;
+            return (
+              <button
+                key={demo.role}
+                type="button"
+                onClick={() => startDemo(demo)}
+                disabled={demoStarting !== null || isLoading}
+                className="inline-flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl text-[13px] whitespace-nowrap font-semibold border border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-100 bg-white dark:bg-gray-900 hover:border-blue-500 hover:text-blue-600 dark:hover:text-blue-300 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+              >
+                {starting ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <Icon size={15} aria-hidden="true" />
+                )}
+                {demo.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-2 text-xs text-center text-gray-500 dark:text-gray-400">
+          No sign-up. Sample accounts with sample data; changes are wiped for
+          the next visitor.
+        </p>
+      </div>
 
       {/* Resend verification */}
       {showResend && (
