@@ -1,3 +1,6 @@
+// The site's own contact page; there is no support mailbox to write to.
+const contactUrl = () => `${(process.env.CLIENT_URL || "https://shopease.mohitpatel.org").replace(/\/$/, "")}/contact`;
+
 const baseTemplate = (title, content) => `
 <!DOCTYPE html>
 <html>
@@ -33,8 +36,8 @@ const baseTemplate = (title, content) => `
       ${content}
     </div>
     <div class="footer">
-      <p>&copy; ${new Date().getFullYear()} ShopEase. All rights reserved.</p>
-      <p>If you have any questions, contact us at support@shopease.com</p>
+      <p>ShopEase is a portfolio project by Mohit Patel. No real goods are sold or shipped.</p>
+      <p>Questions? Use the contact form at ${contactUrl()}</p>
     </div>
   </div>
 </body>
