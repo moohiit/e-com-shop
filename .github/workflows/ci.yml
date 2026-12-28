@@ -24,8 +24,8 @@ jobs:
       - name: Run tests
         run: npm test
 
-  frontend-build:
-    name: Frontend build
+  frontend:
+    name: Frontend lint and build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -42,10 +42,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Errors fail the run; warnings are reported and allowed.
+      - name: Lint
+        run: npm run lint
+
       - name: Build
         run: npm run build
-
-      # Lint still reports old unused-variable errors, so it does not fail the
-      # build yet. Remove "|| true" once they are cleaned up.
-      - name: Lint
-        run: npm run lint || true

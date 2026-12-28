@@ -23,11 +23,27 @@ export default [
     rules: {
       ...js.configs.recommended.rules,
       ...reactHooks.configs.recommended.rules,
-      'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]' }],
+      // no-unused-vars does not count a name as used when it only appears as a
+      // JSX tag. Without a JSX-aware plugin the rule is told which names those
+      // are: components (capitalised, whether imported, declared or received
+      // as a prop such as `icon: Icon`) and framer-motion's `motion`, which is
+      // only ever written as <motion.div>.
+      'no-unused-vars': [
+        'error',
+        {
+          varsIgnorePattern: '^(motion$|[A-Z_])',
+          argsIgnorePattern: '^[A-Z_]',
+        },
+      ],
       'react-refresh/only-export-components': [
         'warn',
         { allowConstantExport: true },
       ],
     },
+  },
+  {
+    // Build configuration runs in Node, not in the browser.
+    files: ['*.config.js'],
+    languageOptions: { globals: globals.node },
   },
 ]
