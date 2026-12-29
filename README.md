@@ -23,6 +23,8 @@ Things to know while you are in a demo account:
 - **Some things are switched off.** The sample accounts cannot change their profile or password, post reviews or change the sample catalogue, and the demo admin cannot change anything. Create a free account to try those.
 - **Real customers stay private.** If somebody has signed up and ordered, the demo seller and demo admin see their orders with names, emails, phone numbers and addresses hidden.
 
+![The home page: headline, demo buttons and a 3D shopping bag with parcels and coins around it](docs/screenshots/home.jpg)
+
 | The shop | Seller panel | Admin panel |
 |---|---|---|
 | ![Product listing with filters](docs/screenshots/shop.jpg) | ![Seller dashboard with revenue and order status](docs/screenshots/seller-dashboard.jpg) | ![Admin dashboard with users, products and revenue](docs/screenshots/admin-dashboard.jpg) |
@@ -34,7 +36,8 @@ The pictures show the three demo accounts and the sample catalogue.
 ### Shopping
 - Catalogue with search by name, category and price filters, sorting (price, rating, newest) and pagination
 - Category tree with parent and child categories
-- Product pages with reviews, ratings and related products; recently viewed products on the home page
+- Product pages with reviews (from customers who received the product), ratings and related products; recently viewed products on the home page
+- A home page with a 3D shopping bag drawn with React Three Fiber, loaded after the page and only where WebGL works, still for reduced motion
 - Cart and wishlist, kept in the browser for guests and synced to the account when signed in
 
 ### Checkout and orders
@@ -69,7 +72,7 @@ The pictures show the three demo accounts and the sample catalogue.
 - Helmet security headers with a Content-Security-Policy, rate limits on login, sign-up, password reset, uploads, the contact form and demo logins
 
 ### Not built (yet)
-- Product variants can be defined in the data model and picked on the product page, but the choice is not carried into the cart, the order or the price.
+- Product variants (size, colour) exist in the data model only: no form creates them and the product page does not offer them.
 - The admin panel has no pages for orders, returns or payments, and sellers have no earnings page. The API endpoints exist; no screen uses them.
 - No coupon codes, no notifications other than email, no Docker setup.
 
@@ -77,7 +80,7 @@ The pictures show the three demo accounts and the sample catalogue.
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React 19.1, Vite 6.4, Redux Toolkit 2.8 with RTK Query, React Router 7, Tailwind CSS 4.1, Framer Motion 12, Recharts 3.8, React Hook Form 7, Socket.IO client 4.8 |
+| Frontend | React 19.1, Vite 6.4, Redux Toolkit 2.8 with RTK Query, React Router 7, Tailwind CSS 4.1, Framer Motion 15, React Three Fiber 9 and three.js, Lucide icons, Recharts 3.8, React Hook Form 7, Socket.IO client 4.8 |
 | Backend | Node.js 20, Express 5.1, Mongoose 8, Socket.IO 4.8, Multer 2 with Cloudinary, pdfkit 0.18 |
 | Database | MongoDB (Atlas in production) |
 | Payments | Razorpay SDK 2.9 (orders and refunds), test mode |

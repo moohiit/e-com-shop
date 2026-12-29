@@ -2,7 +2,10 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { FiShoppingBag, FiTruck, FiShield, FiTrendingUp, FiPackage } from 'react-icons/fi';
-import { Loader2 } from 'lucide-react';
+import { ArrowRight, Loader2, Sparkles } from 'lucide-react';
+import { MotionConfig } from 'framer-motion';
+import Hero3D from '../../components/home/Hero3D';
+import Reveal from '../../components/home/Reveal';
 import RecentlyViewed from '../../components/products/RecentlyViewed';
 import ProductCard from '../../components/products/ProductCard';
 import { useFetchCategoriesQuery } from '../../features/category/categoryApiSlice';
@@ -40,38 +43,78 @@ function Home() {
   const featuredProducts = (featuredData?.products || []).slice(0, 8);
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 min-h-screen">
       {/* Hero Section */}
-      <section className="relative px-6 py-24 md:py-32 bg-gradient-to-r from-blue-500 to-purple-600 dark:from-blue-700 dark:to-purple-800 text-white overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-br from-white to-transparent opacity-20"></div>
-        </div>
-        <div className="relative max-w-6xl mx-auto text-center">
-          <h1 className="text-4xl md:text-6xl font-bold mb-6 animate-fadeIn">
-            Welcome to <span className="text-yellow-300">ShopEase</span>
-          </h1>
-          <p className="max-w-2xl mx-auto text-xl md:text-2xl mb-8">
-            A marketplace demo for shoppers, sellers and admins
-          </p>
-          <div className="flex flex-col sm:flex-row justify-center gap-4">
-            {showBuyerSections && (
-              <Link
-                to="/products"
-                className="inline-flex items-center justify-center bg-yellow-400 hover:bg-yellow-500 text-gray-900 px-8 py-3 rounded-lg font-medium shadow-lg transform hover:scale-105 transition-all duration-300"
-              >
-                <FiShoppingBag className="mr-2" />
-                Shop Now
-              </Link>
-            )}
-            {!role && (
-              <Link
-                to="/auth/register"
-                className="inline-flex items-center justify-center bg-transparent border-2 border-white hover:bg-white hover:text-blue-600 px-8 py-3 rounded-lg font-medium transition-all duration-300"
-              >
-                Join Free
-              </Link>
-            )}
+      <section className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700 text-white dark:from-blue-800 dark:via-indigo-800 dark:to-violet-900">
+        {/* Soft colour pools and a faint dot grid behind the content. */}
+        <div aria-hidden className="pointer-events-none absolute -left-24 -top-32 h-96 w-96 rounded-full bg-sky-400/30 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-40 right-0 h-[28rem] w-[28rem] rounded-full bg-fuchsia-500/25 blur-3xl" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[0.15] [background-image:radial-gradient(rgba(255,255,255,0.9)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(to_bottom,black,transparent)]"
+        />
+
+        <div className="relative mx-auto grid max-w-6xl items-center gap-4 px-6 pb-14 pt-8 md:pb-20 md:pt-12 lg:grid-cols-[1.05fr_1fr]">
+          <div className="text-center lg:text-left">
+            <Reveal>
+              <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-medium backdrop-blur">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-yellow-300" />
+                Portfolio demo · shopper, seller and admin
+              </span>
+            </Reveal>
+            <Reveal delay={0.05}>
+              <h1 className="mt-5 text-4xl font-extrabold leading-[1.05] tracking-tight md:text-5xl xl:text-6xl">
+                Shop, sell and run a store
+                <span className="block bg-gradient-to-r from-yellow-200 via-yellow-300 to-amber-300 bg-clip-text text-transparent">
+                  in one place.
+                </span>
+              </h1>
+            </Reveal>
+            <Reveal delay={0.1}>
+              <p className="mx-auto mt-5 max-w-xl text-lg text-blue-50/90 md:text-xl lg:mx-0">
+                Welcome to ShopEase, a working marketplace with sample products:
+                check out with a Razorpay test payment, manage stock as a seller,
+                or look after the whole store as an admin.
+              </p>
+            </Reveal>
+            <Reveal delay={0.15} className="mt-8 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
+              {showBuyerSections && (
+                <Link
+                  to="/products"
+                  className="group inline-flex items-center justify-center rounded-xl bg-yellow-400 px-7 py-3 font-semibold text-gray-900 shadow-lg shadow-yellow-500/30 transition-all duration-300 hover:-translate-y-0.5 hover:bg-yellow-300"
+                >
+                  <FiShoppingBag className="mr-2" />
+                  Shop Now
+                  <ArrowRight className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              )}
+              {!role && (
+                <Link
+                  to="/auth/login"
+                  className="inline-flex items-center justify-center rounded-xl border border-white/40 bg-white/10 px-7 py-3 font-semibold backdrop-blur transition-all duration-300 hover:bg-white hover:text-indigo-700"
+                >
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Try a demo account
+                </Link>
+              )}
+            </Reveal>
+            <Reveal delay={0.2}>
+              <ul className="mt-8 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-blue-50/85 lg:justify-start">
+                <li className="inline-flex items-center gap-2">
+                  <FiTruck /> Free delivery over ₹{FREE_SHIPPING_THRESHOLD}
+                </li>
+                <li className="inline-flex items-center gap-2">
+                  <FiShield /> Test payments only
+                </li>
+                <li className="inline-flex items-center gap-2">
+                  <FiPackage /> 7-day returns
+                </li>
+              </ul>
+            </Reveal>
           </div>
+
+          <Hero3D className="order-first mx-auto aspect-square w-full max-w-[15rem] sm:max-w-xs lg:order-none lg:max-w-none" />
         </div>
       </section>
 
@@ -289,14 +332,14 @@ function Home() {
               title: 'Run the store',
               text: 'Review users, products, categories and seller applications from the admin panel, with store-wide revenue and order charts.',
             },
-          ].map(({ icon: Icon, title, text }) => (
-            <div key={title} className="bg-white dark:bg-gray-700 p-6 rounded-xl shadow-md">
+          ].map(({ icon: Icon, title, text }, i) => (
+            <Reveal key={title} delay={i * 0.06} className="bg-white dark:bg-gray-700 p-6 rounded-xl shadow-md transition-transform duration-300 hover:-translate-y-1">
               <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mb-4">
                 <Icon className="w-6 h-6 text-blue-600 dark:text-blue-400" />
               </div>
               <h3 className="font-semibold text-lg mb-2">{title}</h3>
               <p className="text-gray-600 dark:text-gray-300">{text}</p>
-            </div>
+            </Reveal>
           ))}
         </div>
         {!role && (
@@ -384,6 +427,7 @@ function Home() {
         </div>
       </section>
     </div>
+    </MotionConfig>
   );
 }
 

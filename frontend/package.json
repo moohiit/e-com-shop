@@ -16,6 +16,7 @@
     "@mui/icons-material": "^7.3.0",
     "@mui/material": "^7.1.0",
     "@mui/styled-engine": "^7.1.1",
+    "@react-three/fiber": "^9.8.2",
     "@reduxjs/toolkit": "^2.8.2",
     "@stripe/stripe-js": "^7.3.1",
     "@tailwindcss/vite": "^4.1.7",
@@ -24,9 +25,9 @@
     "backend": "file:..",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
-    "framer-motion": "^12.23.12",
+    "framer-motion": "^15.0.3",
     "jwt-decode": "^4.0.0",
-    "lucide-react": "^0.511.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-hook-form": "^7.57.0",
@@ -40,6 +41,7 @@
     "recharts": "^3.8.0",
     "socket.io-client": "^4.8.3",
     "tailwindcss": "^4.1.7",
+    "three": "^0.188.0",
     "vite": "^6.3.5"
   },
   "devDependencies": {
