@@ -108,9 +108,25 @@ export const initiateRazorpayPayment = async (req, res) => {
       amount: razorpayOrder.amount,
       currency: razorpayOrder.currency,
       totalPrice: priced.totalPrice,
+      // The public half of the key this order was created with. The checkout
+      // window must open with the same key, so the browser takes it from here
+      // and not from a copy that was built into the site.
+      keyId: process.env.RAZORPAY_KEY_ID,
     });
   } catch (error) {
     console.error("Initiate Razorpay payment error:", error);
+    if (error?.statusCode === 401) {
+      // Razorpay refused this server's own keys. Nothing the buyer can fix.
+      console.error(
+        "Razorpay rejected RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET: the pair is wrong, expired or was regenerated."
+      );
+      return res.status(503).json({
+        success: false,
+        code: "PAYMENTS_UNAVAILABLE",
+        message:
+          "Online payment is not available right now. Please choose Cash on Delivery or try again later.",
+      });
+    }
     res.status(500).json({ success: false, message: "Failed to initiate payment" });
   }
 };

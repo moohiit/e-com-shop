@@ -402,6 +402,8 @@ describe('what the demo shopper may do', () => {
     expect(started.status).toBe(200);
     // 349 + 12% tax + 50 shipping = 440.88
     expect(razorpayInstance.orders.create.mock.calls[0][0].amount).toBe(44088);
+    // The demo's response filter leaves the key for the payment window alone.
+    expect(started.body.keyId).toBe(process.env.RAZORPAY_KEY_ID);
 
     // No confirmation is mailed to a demo address... (the mailer itself drops
     // it; see email.test.js) and nothing else is sent either.

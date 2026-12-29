@@ -91,12 +91,14 @@ const OrderReview = ({ onBack, selectedAddress }) => {
 
     try {
       // The server prices the cart itself; the browser never sends an amount.
-      const { razorpayOrderId, amount, currency } = await initiatePayment({
+      const { razorpayOrderId, amount, currency, keyId } = await initiatePayment({
         orderItems: buildOrderData().orderItems,
       }).unwrap();
 
       const options = {
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID,
+        // The key the server created this Razorpay order with. The copy built
+        // into the site is only a fallback: it goes stale when keys change.
+        key: keyId || import.meta.env.VITE_RAZORPAY_KEY_ID,
         amount,
         currency,
         name: "ShopEase",

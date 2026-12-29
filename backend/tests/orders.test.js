@@ -141,6 +141,26 @@ describe('online payment', () => {
     expect(sent.amount).toBe(26240);
     expect(sent.notes.userId).toBe(buyer._id.toString());
 
+    // The checkout window opens with the key the order was created with.
+    expect(res.body.keyId).toBe(process.env.RAZORPAY_KEY_ID);
+    expect(JSON.stringify(res.body)).not.toContain(process.env.RAZORPAY_KEY_SECRET);
+  });
+
+  it('says so when Razorpay refuses the store\'s own keys', async () => {
+    razorpayInstance.orders.create.mockRejectedValueOnce({
+      statusCode: 401,
+      error: { description: 'Authentication failed', code: 'BAD_REQUEST_ERROR' },
+    });
+
+    const res = await initiate({ orderItems: cart().orderItems });
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe('PAYMENTS_UNAVAILABLE');
+    expect(res.body.message).toMatch(/Cash on Delivery/);
+    expect(res.body.keyId).toBeUndefined();
+
+    // Any other failure is still reported as before.
+    razorpayInstance.orders.create.mockRejectedValueOnce(new Error('network down'));
+    expect((await initiate({ orderItems: cart().orderItems })).status).toBe(500);
   });
 
   it('will not start a payment from an amount alone, or for more than is in stock', async () => {

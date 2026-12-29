@@ -155,7 +155,7 @@ The frontend has its own file, `frontend/.env` (see `frontend/.env.example`). Ev
 
 | Variable | What it is |
 |---|---|
-| `VITE_RAZORPAY_KEY_ID` | The Razorpay key id (the public half). With a test key the checkout shows Razorpay's test card and UPI ID |
+| `VITE_RAZORPAY_KEY_ID` | The Razorpay key id (the public half), the same value as `RAZORPAY_KEY_ID`. With a test key the checkout shows Razorpay's test card and UPI ID. The payment window itself opens with the key the server sends, so a stale value here cannot break a payment |
 | `VITE_BACKEND_URL` | Development only: where the Vite dev server forwards `/api`. Default `http://localhost:5000` |
 
 When hosting, set `VITE_RAZORPAY_KEY_ID` in the same environment as the server variables: the frontend build reads it from there.
