@@ -1,7 +1,13 @@
 import crypto from "crypto";
 import User from "../models/User.js";
 import sendEmail from "../utils/sendEmail.js";
-import { str, EMAIL_RE } from "../utils/validate.js";
+import {
+  str,
+  EMAIL_RE,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  validPassword,
+} from "../utils/validate.js";
 import { verificationEmail, passwordResetEmail } from "../utils/emailTemplates.js";
 
 /** Where the link in a verification email points. */
@@ -17,14 +23,7 @@ import { refuseDemo } from "../demo/guard.js";
 const isDemoAddress = (email) =>
   typeof email === "string" && email.toLowerCase().endsWith(`@${DEMO_EMAIL_DOMAIN}`);
 
-const MIN_PASSWORD_LENGTH = 6;
-const MAX_PASSWORD_LENGTH = 128;
 const MAX_OTP_ATTEMPTS = 5;
-
-const validPassword = (value) =>
-  typeof value === "string" &&
-  value.length >= MIN_PASSWORD_LENGTH &&
-  value.length <= MAX_PASSWORD_LENGTH;
 
 const escapeHtml = (text) =>
   text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
@@ -155,21 +154,17 @@ export const loginUser = async (req, res) => {
       .status(400)
       .json({ success: false, message: "Email and password are required." });
   }
-  // find user by email
   const user = await User.findOne({ email });
-  // Check if user exists
-  if (!user) {
-    return res.status(404).json({ success: false, message: "User not found" });
-  }
-  //password does not match
-  if (!(await user.matchPassword(password))) {
+  // The same answer whether the address has no account or the password is
+  // wrong, so the form cannot be used to find out who has an account.
+  if (!user || !(await user.matchPassword(password))) {
     return res
       .status(401)
-      .json({ success: false, message: "Invalid credentials" });
+      .json({ success: false, message: "Invalid email or password" });
   }
   // Check if user is active
   if (!user.isActive) {
-    return res.status(404).json({
+    return res.status(403).json({
       success: false,
       message: "Your Account is deactivated. Please contact Customer Support ",
     });
@@ -183,7 +178,6 @@ export const loginUser = async (req, res) => {
       message: "Email not verified. Please verify your email.",
     });
   }
-  console.log(`User logged in: ${user.email}`);
   return startSession(res, user);
 };
 

@@ -67,7 +67,7 @@ userSchema.methods.getSignedJwtToken = function () {
       ...(this.isDemo ? { isDemo: true } : {}),
     },
     process.env.JWT_SECRET,
-    { expiresIn: "30d" }
+    { expiresIn: "7d" }
   );
 };
 

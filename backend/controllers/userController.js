@@ -1,4 +1,10 @@
 import User from "../models/User.js";
+import {
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  str,
+  validPassword,
+} from "../utils/validate.js";
 
 // @desc    Get user profile (user only)
 // @route   GET /api/users/profile
@@ -36,17 +42,27 @@ export const updateUserProfile = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    // Check if the email is already taken by another user
-    if (req.body.email && req.body.email !== user.email) {
-      const existingUser = await User.findOne({ email: req.body.email });
-      if (existingUser) {
-        return res.status(400).json({ success: false, message: 'Email is already in use' });
-      }
+    // The email address is the sign-in name and was verified once. Changing
+    // it here would skip that check, so it cannot be changed from the profile.
+    if (
+      req.body.email !== undefined &&
+      String(req.body.email).trim().toLowerCase() !== String(user.email).toLowerCase()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Your email address can't be changed here.",
+      });
+    }
+    const name = req.body.name === undefined ? null : str(req.body.name, { max: 80 });
+    if (req.body.name !== undefined && !name) {
+      return res.status(400).json({ success: false, message: 'Enter a name of up to 80 characters.' });
+    }
+    if (req.body.avatar !== undefined && typeof req.body.avatar !== 'string') {
+      return res.status(400).json({ success: false, message: 'Invalid picture.' });
     }
     // Update user fields
     user.avatar = req.body.avatar || user.avatar; // Assuming avatar is a URL or path
-    user.name = req.body.name || user.name;
-    user.email = req.body.email || user.email;
+    user.name = name || user.name;
     await user.save();
 
     res.json({
@@ -78,6 +94,12 @@ export const changeUserPassword = async (req, res) => {
     }
 
     const { currentPassword, newPassword } = req.body;
+    if (typeof currentPassword !== 'string' || !validPassword(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: `The new password must be ${MIN_PASSWORD_LENGTH} to ${MAX_PASSWORD_LENGTH} characters.`,
+      });
+    }
 
     // Check if current password matches
     const isMatch = await user.matchPassword(currentPassword);

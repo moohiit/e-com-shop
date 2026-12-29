@@ -14,6 +14,15 @@ export const str = (value, { max = 1000 } = {}) => {
 
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** Password length rules, the same for sign-up, reset and change. */
+export const MIN_PASSWORD_LENGTH = 6;
+export const MAX_PASSWORD_LENGTH = 128;
+
+export const validPassword = (value) =>
+  typeof value === "string" &&
+  value.length >= MIN_PASSWORD_LENGTH &&
+  value.length <= MAX_PASSWORD_LENGTH;
+
 export const isObjectId = (value) =>
   typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
 

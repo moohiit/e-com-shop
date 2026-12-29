@@ -136,6 +136,11 @@ const ReviewForm = ({ productId }) => {
       <h3 className="text-lg font-semibold">
         {isEditing ? "Edit Your Review" : "Write a Review"}
       </h3>
+      {!isEditing && (
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          Reviews are open to customers who received this product.
+        </p>
+      )}
 
       <div>
         <label className="block text-sm font-medium mb-2">Rating</label>

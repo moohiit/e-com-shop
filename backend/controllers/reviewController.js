@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Review from "../models/Review.js";
 import Product from "../models/Product.js";
+import Order from "../models/Order.js";
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -27,6 +28,19 @@ export const createReview = async (req, res) => {
       return res
         .status(404)
         .json({ success: false, message: "Product not found." });
+    }
+
+    // Only someone who received the product can review it.
+    const received = await Order.exists({
+      user: req.user._id,
+      orderItems: { $elemMatch: { product: product._id, isDelivered: true } },
+    });
+    if (!received) {
+      return res.status(403).json({
+        success: false,
+        code: "NOT_A_BUYER",
+        message: "Only customers who received this product can review it.",
+      });
     }
 
     // Check if user already reviewed this product

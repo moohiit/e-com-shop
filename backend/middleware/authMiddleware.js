@@ -26,7 +26,7 @@ export const protect = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Not authorized, user not found' });
     }
 
-    // A token outlives the checks made at login (it is valid for 30 days), so
+    // A token outlives the checks made at login (it is valid for 7 days), so
     // repeat them here: a deactivated or unverified account gets nothing.
     if (!user.isActive) {
       return res.status(401).json({ success: false, message: 'This account is deactivated' });

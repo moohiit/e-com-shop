@@ -91,7 +91,7 @@ const buildItemsTable = (items, showStatus = false) => {
         : "";
       return `
         <tr>
-          <td>${item.name}</td>
+          <td>${escapeHtml(item.name)}</td>
           <td>${item.quantity}</td>
           <td>${formatCurrency(item.price * item.quantity)}</td>
           ${statusTd}
@@ -130,7 +130,7 @@ export const orderConfirmationEmail = (order, userName) => {
       : `<p style="background-color:#d1fae5; padding:12px; border-radius:6px;">Payment: <strong>Paid via ${order.paymentMethod}</strong></p>`;
 
   const content = `
-    <p>Hi ${userName},</p>
+    <p>Hi ${escapeHtml(userName)},</p>
     <p>Thank you for your order! Your order <strong>#${order._id}</strong> has been placed successfully.</p>
     ${paymentInfo}
     <h3>Order Items</h3>
@@ -148,10 +148,10 @@ export const orderConfirmationEmail = (order, userName) => {
 // ─── Item Shipped ───
 export const orderShippedEmail = (order, userName, itemName) => {
   const content = `
-    <p>Hi ${userName},</p>
+    <p>Hi ${escapeHtml(userName)},</p>
     <p>Great news! An item from your order <strong>#${order._id}</strong> has been shipped.</p>
     <p style="background-color:#fef3c7; padding:12px; border-radius:6px;">
-      <strong>${itemName}</strong> is now on its way!
+      <strong>${escapeHtml(itemName)}</strong> is now on its way!
     </p>
     <h3>Order Items</h3>
     ${buildItemsTable(order.orderItems, true)}
@@ -167,10 +167,10 @@ export const orderShippedEmail = (order, userName, itemName) => {
 // ─── Item Delivered ───
 export const orderDeliveredEmail = (order, userName, itemName) => {
   const content = `
-    <p>Hi ${userName},</p>
+    <p>Hi ${escapeHtml(userName)},</p>
     <p>Your item from order <strong>#${order._id}</strong> has been delivered!</p>
     <p style="background-color:#d1fae5; padding:12px; border-radius:6px;">
-      <strong>${itemName}</strong> — Delivered successfully
+      <strong>${escapeHtml(itemName)}</strong> — Delivered successfully
     </p>
     <h3>Order Items</h3>
     ${buildItemsTable(order.orderItems, true)}
@@ -186,11 +186,11 @@ export const orderDeliveredEmail = (order, userName, itemName) => {
 // ─── Item Cancelled ───
 export const orderCancelledEmail = (order, userName, itemName, reason) => {
   const content = `
-    <p>Hi ${userName},</p>
+    <p>Hi ${escapeHtml(userName)},</p>
     <p>An item from your order <strong>#${order._id}</strong> has been cancelled.</p>
     <p style="background-color:#fee2e2; padding:12px; border-radius:6px;">
-      <strong>${itemName}</strong> — Cancelled
-      ${reason ? `<br/>Reason: ${reason}` : ""}
+      <strong>${escapeHtml(itemName)}</strong> — Cancelled
+      ${reason ? `<br/>Reason: ${escapeHtml(reason)}` : ""}
     </p>
     <h3>Order Items</h3>
     ${buildItemsTable(order.orderItems, true)}
@@ -211,12 +211,12 @@ export const sellerApplicationStatusEmail = (userName, status, businessName, adm
   const statusColor = isApproved ? "#065f46" : "#991b1b";
 
   const content = `
-    <p>Hi ${userName},</p>
-    <p>Your seller application for <strong>${businessName}</strong> has been reviewed.</p>
+    <p>Hi ${escapeHtml(userName)},</p>
+    <p>Your seller application for <strong>${escapeHtml(businessName)}</strong> has been reviewed.</p>
     <p style="background-color:${statusBg}; color:${statusColor}; padding:12px; border-radius:6px; font-weight:600;">
-      Status: ${status}
+      Status: ${escapeHtml(status)}
     </p>
-    ${adminNote ? `<p><strong>Admin Note:</strong> ${adminNote}</p>` : ""}
+    ${adminNote ? `<p><strong>Admin Note:</strong> ${escapeHtml(adminNote)}</p>` : ""}
     ${isApproved
       ? `<p>Congratulations! Your account has been upgraded to <strong>Seller</strong>. You can now log in and start listing products.</p>
          <a href="${process.env.CLIENT_URL || "http://localhost:5173"}/auth/login" class="btn">Go to Seller Dashboard</a>`

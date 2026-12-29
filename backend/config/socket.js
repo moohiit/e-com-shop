@@ -1,6 +1,7 @@
 import { Server } from "socket.io";
 import jwt from "jsonwebtoken";
 import Conversation from "../models/Conversation.js";
+import User from "../models/User.js";
 
 export const setupSocket = (server, app) => {
   const io = new Server(server, {
@@ -13,8 +14,9 @@ export const setupSocket = (server, app) => {
   // Make io accessible in controllers via req.app.get("io")
   app.set("io", io);
 
-  // Auth middleware for socket connections
-  io.use((socket, next) => {
+  // Auth middleware for socket connections. Like the HTTP check (protect),
+  // it looks the account up: a token outlives a deactivation.
+  io.use(async (socket, next) => {
     const token =
       socket.handshake.auth?.token ||
       socket.handshake.headers?.authorization?.split(" ")[1];
@@ -23,14 +25,25 @@ export const setupSocket = (server, app) => {
       return next(new Error("Authentication required"));
     }
 
+    let decoded;
     try {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      socket.userId = decoded.id;
-      socket.userName = decoded.name;
-      socket.isDemo = Boolean(decoded.isDemo);
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch {
+      return next(new Error("Invalid token"));
+    }
+    try {
+      const user = await User.findById(decoded.id)
+        .select("name isActive isEmailVerified isDemo")
+        .lean();
+      if (!user || !user.isActive || !user.isEmailVerified) {
+        return next(new Error("Account not available"));
+      }
+      socket.userId = String(user._id);
+      socket.userName = user.name;
+      socket.isDemo = Boolean(user.isDemo);
       next();
     } catch {
-      next(new Error("Invalid token"));
+      next(new Error("Could not check the account"));
     }
   });
 

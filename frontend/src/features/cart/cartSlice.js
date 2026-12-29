@@ -48,14 +48,18 @@ const cartSlice = createSlice({
   name: "cart",
   initialState: loadCartFromStorage(),
   reducers: {
+    // Adds a product, one at a time unless `addQuantity` says how many (the
+    // product page's quantity picker). Never more than the stock on hand.
     addItem: (state, action) => {
-      const existingItem = state.items.find(
-        (item) => item._id === action.payload._id
-      );
+      const { addQuantity, ...product } = action.payload;
+      const adding = Math.max(1, Math.floor(Number(addQuantity) || 1));
+      const stock = Number(product.stock);
+      const limit = stock > 0 ? stock : Infinity;
+      const existingItem = state.items.find((item) => item._id === product._id);
       if (existingItem) {
-        existingItem.quantity += 1;
+        existingItem.quantity = Math.min(limit, existingItem.quantity + adding);
       } else {
-        state.items.push({ ...action.payload, quantity: 1 });
+        state.items.push({ ...product, quantity: Math.min(limit, adding) });
       }
       recalcTotals(state);
       saveCartToStorage(state);

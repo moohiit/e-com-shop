@@ -73,7 +73,6 @@ function ProductDetail() {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [quantity, setQuantity] = useState(1);
-  const [selectedVariants, setSelectedVariants] = useState({});
   const [activeImage, setActiveImage] = useState(0);
   const [activeTab, setActiveTab] = useState("description");
   const wishlist = useSelector(selectWishlist);
@@ -99,50 +98,20 @@ function ProductDetail() {
   useEffect(() => {
     if (productData?.product) {
       addToRecentlyViewed(productData.product);
-      setSelectedVariants({});
       setQuantity(1);
       setActiveImage(0);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }, [productData?.product?._id]);
 
-  const getVariantPriceAdjustment = () => {
-    let adjustment = 0;
-    const product = productData?.product;
-    if (product?.variants) {
-      for (const variant of product.variants) {
-        const selectedValue = selectedVariants[variant.name];
-        if (selectedValue) {
-          const option = variant.options.find((o) => o.value === selectedValue);
-          if (option) adjustment += option.priceAdjustment || 0;
-        }
-      }
-    }
-    return adjustment;
-  };
-
   const handleAddToCart = () => {
     if (productData?.product?.stock <= 0) {
       toast.error("Product is out of stock");
       return;
     }
-    const product = productData.product;
-    const priceAdj = getVariantPriceAdjustment();
-    const adjustedPrice = (product.finalPrice || product.basePrice) + priceAdj;
-
-    dispatch(
-      addItem({
-        ...product,
-        quantity,
-        price: adjustedPrice,
-        finalPrice: adjustedPrice,
-        selectedVariants:
-          Object.keys(selectedVariants).length > 0
-            ? { ...selectedVariants }
-            : undefined,
-      })
-    );
-    toast.success("Added to cart");
+    // The quantity chosen above is what goes in the cart (capped at stock).
+    dispatch(addItem({ ...productData.product, addQuantity: quantity }));
+    toast.success(quantity > 1 ? `Added ${quantity} to cart` : "Added to cart");
   };
 
   const handleBuyNow = () => {
@@ -194,7 +163,7 @@ function ProductDetail() {
 
   const basePrice = Number(product.basePrice ?? 0);
   const finalPrice =
-    Number(product.finalPrice ?? basePrice) + getVariantPriceAdjustment();
+    Number(product.finalPrice ?? basePrice);
   const discountPercentage = Math.round(product.discountPercentage || 0);
   const youSave = Math.max(0, basePrice - finalPrice);
   const freeShipping = finalPrice > FREE_SHIPPING_THRESHOLD;
@@ -409,55 +378,6 @@ function ProductDetail() {
                   </p>
                 )}
               </div>
-
-              {/* Variants */}
-              {product.variants && product.variants.length > 0 && (
-                <div className="mt-5 pt-5 border-t border-gray-100 dark:border-gray-800 space-y-4">
-                  {product.variants.map((variant) => (
-                    <div key={variant.name}>
-                      <h3 className="text-sm font-semibold mb-2 text-gray-900 dark:text-white">
-                        {variant.name}:{" "}
-                        <span className="font-normal text-gray-500">
-                          {selectedVariants[variant.name] || "Select an option"}
-                        </span>
-                      </h3>
-                      <div className="flex flex-wrap gap-2">
-                        {variant.options.map((option) => {
-                          const isSelected =
-                            selectedVariants[variant.name] === option.value;
-                          const oos = option.stock === 0;
-                          return (
-                            <button
-                              key={option.value}
-                              type="button"
-                              onClick={() =>
-                                setSelectedVariants((prev) => ({
-                                  ...prev,
-                                  [variant.name]: isSelected
-                                    ? undefined
-                                    : option.value,
-                                }))
-                              }
-                              disabled={oos}
-                              className={`px-4 py-2 rounded-lg border text-sm font-medium transition-all ${
-                                isSelected
-                                  ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 ring-2 ring-blue-200 dark:ring-blue-900"
-                                  : "border-gray-300 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500"
-                              } ${oos ? "opacity-40 line-through cursor-not-allowed" : ""}`}
-                            >
-                              {option.value}
-                              {option.priceAdjustment > 0 &&
-                                ` (+₹${option.priceAdjustment})`}
-                              {option.priceAdjustment < 0 &&
-                                ` (-₹${Math.abs(option.priceAdjustment)})`}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
 
               {/* Quantity + Actions */}
               <div className="mt-5 pt-5 border-t border-gray-100 dark:border-gray-800 space-y-4">

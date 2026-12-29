@@ -6,6 +6,7 @@ import User from "../models/User.js";
 import DemoUpload from "../models/DemoUpload.js";
 import cloudinary from "../config/cloudinary.js";
 import { DEMO_REFUSAL, refuseDemo } from "../demo/guard.js";
+import { str } from "../utils/validate.js";
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -150,6 +151,13 @@ export const createProduct = async (req, res) => {
 };
 
 /* ---------- Shared Query Logic ---------- */
+
+/** Text typed into a search box, made safe to use inside a regular expression. */
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** No list call returns more than this many products at once. */
+const MAX_PAGE_SIZE = 50;
+
 export const listProducts = async (req, res, baseQuery = {}) => {
   try {
     const {
@@ -164,13 +172,21 @@ export const listProducts = async (req, res, baseQuery = {}) => {
     } = req.query;
 
     const query = { ...baseQuery };
+    // A repeated parameter arrives as an array; str() refuses anything but text.
+    const searchText = str(search, { max: 100 });
+    const brandText = str(brand, { max: 100 });
+    const categoryText = str(category, { max: 100 });
+    const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(Number(limit)) || 10));
+    const pageNumber = Math.max(1, Math.floor(Number(page)) || 1);
 
-    // text filters
-    if (search?.trim()) query.name = { $regex: search.trim(), $options: "i" };
-    if (brand?.trim()) query.brand = { $regex: brand.trim(), $options: "i" };
+    // Text filters match what was typed, letter for letter: characters such
+    // as "(" or "*" are not treated as pattern syntax.
+    if (searchText) query.name = { $regex: escapeRegex(searchText), $options: "i" };
+    if (brandText) query.brand = { $regex: escapeRegex(brandText), $options: "i" };
 
     // ----- CATEGORY FILTER -----
-    if (category?.trim()) {
+    if (categoryText) {
+      const category = categoryText;
       let categoryIds = [];
 
       // if valid ObjectId, use it directly
@@ -184,8 +200,8 @@ export const listProducts = async (req, res, baseQuery = {}) => {
         // otherwise treat it as a name or slug (case-insensitive)
         const parentCat = await Category.findOne({
           $or: [
-            { name: new RegExp(`^${category}$`, "i") },
-            { slug: new RegExp(`^${category}$`, "i") },
+            { name: new RegExp(`^${escapeRegex(category)}$`, "i") },
+            { slug: new RegExp(`^${escapeRegex(category)}$`, "i") },
           ],
         }).select("_id");
         if (!parentCat) {
@@ -213,17 +229,17 @@ export const listProducts = async (req, res, baseQuery = {}) => {
     const products = await Product.find(query)
       .populate("categories") // or your populateFields
       .sort(buildSortOption(sort))
-      .skip((Number(page) - 1) * Number(limit))
-      .limit(Number(limit));
+      .skip((pageNumber - 1) * pageSize)
+      .limit(pageSize);
 
     res.json({
       success: true,
       products,
       pagination: {
         total,
-        page: Number(page),
-        pages: Math.ceil(total / Number(limit)),
-        limit: Number(limit),
+        page: pageNumber,
+        pages: Math.ceil(total / pageSize),
+        limit: pageSize,
       },
     });
   } catch (err) {
