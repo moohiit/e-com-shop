@@ -28,6 +28,24 @@ describe('health checks', () => {
     }
   });
 
+  // A request that finds no free connection should wait for the next free
+  // one, not for a new one to be opened (over a second to a far-away
+  // database). The demo reset sends up to a dozen commands at once.
+  it('keeps a fixed number of database connections, opened at start-up', async () => {
+    const { default: connectDB } = await import('../config/db.js');
+    const state = vi.spyOn(mongoose.connection, 'readyState', 'get').mockReturnValue(0);
+    const connect = vi.spyOn(mongoose, 'connect').mockResolvedValue({ connection: { host: 'test' } });
+    try {
+      await connectDB();
+      const options = connect.mock.calls[0][1];
+      expect(options.minPoolSize).toBeGreaterThanOrEqual(12);
+      expect(options.maxPoolSize).toBe(options.minPoolSize);
+    } finally {
+      connect.mockRestore();
+      state.mockRestore();
+    }
+  });
+
   it('answers unknown API paths in JSON', async () => {
     const res = await request(app).get('/api/no-such-thing');
     expect(res.status).toBe(404);

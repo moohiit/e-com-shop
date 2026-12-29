@@ -542,26 +542,15 @@ export const resetDemoWorld = async (world) => {
   const returns = samples.map((sample) => sample.returnRequest).filter(Boolean);
 
   const wipeAndRestore = async () => {
-    const [oldSellerOrders, oldConversations] = await Promise.all([
+    // Two rounds, each small enough for the connections the server keeps open
+    // to the database (config/db.js). The first restores everything that is
+    // not an order and, alongside, looks up what the second needs to know.
+    const [oldSellerOrders, oldConversations] = await settleAll([
       SellerOrder.find({ user: { $in: demoUsers } }).distinct("_id"),
       Conversation.find({ participants: { $in: demoUsers } }).distinct("_id"),
-    ]);
 
-    // Out with the old and in with the new, together. Each delete either
-    // names the old documents or leaves out the new ones, so it does not
-    // matter which of these reaches the database first.
-    await settleAll([
-      Order.deleteMany({ user: { $in: demoUsers }, _id: { $nin: idsOf(orders) } }),
-      SellerOrder.deleteMany({ _id: { $in: oldSellerOrders } }),
-      Transaction.deleteMany({ user: { $in: demoUsers }, _id: { $nin: idsOf(transactions) } }),
-      SellerTransaction.deleteMany({ sellerOrder: { $in: oldSellerOrders } }),
-      Return.deleteMany({ user: { $in: demoUsers }, _id: { $nin: idsOf(returns) } }),
       Cart.deleteMany({ user: { $in: demoUsers } }),
-      Address.deleteMany({ user: { $in: demoUsers }, _id: { $nin: [...addresses.values()] } }),
-      Message.deleteMany({ conversation: { $in: oldConversations } }),
-      Conversation.deleteMany({ _id: { $in: oldConversations } }),
       Product.deleteMany({ seller: people.seller._id, isDemoDraft: true }),
-
       // Photos are left alone unless a product has lost all of them.
       Product.bulkWrite([
         ...DEMO_PRODUCTS.map((def) => ({
@@ -589,7 +578,27 @@ export const resetDemoWorld = async (world) => {
         { upsert: true }
       ),
 
+      // Each delete here and below either names the old documents or leaves
+      // out the new ones, so it does not matter which of a pair reaches the
+      // database first.
+      Address.deleteMany({ user: { $in: demoUsers }, _id: { $nin: [...addresses.values()] } }),
       Address.insertMany(addressDocs),
+    ]);
+
+    // Orders and chats: out with the old and in with the new, together.
+    await settleAll([
+      Order.deleteMany({ user: { $in: demoUsers }, _id: { $nin: idsOf(orders) } }),
+      SellerOrder.deleteMany({ _id: { $in: oldSellerOrders } }),
+      Transaction.deleteMany({ user: { $in: demoUsers }, _id: { $nin: idsOf(transactions) } }),
+      SellerTransaction.deleteMany({ sellerOrder: { $in: oldSellerOrders } }),
+      Return.deleteMany({ user: { $in: demoUsers }, _id: { $nin: idsOf(returns) } }),
+      ...(oldConversations.length > 0
+        ? [
+            Message.deleteMany({ conversation: { $in: oldConversations } }),
+            Conversation.deleteMany({ _id: { $in: oldConversations } }),
+          ]
+        : []),
+
       Order.insertMany(orders),
       SellerOrder.insertMany(sellerOrders),
       Transaction.insertMany(transactions),
