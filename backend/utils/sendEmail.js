@@ -17,6 +17,31 @@ const RESEND_URL = "https://api.resend.com/emails";
 
 const mailFrom = () => process.env.MAIL_FROM || `"ShopEase" <${process.env.EMAIL_USER}>`;
 
+const ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " " };
+
+/**
+ * A plain-text version of an HTML email. Every message is sent with both
+ * parts: mail that has only an HTML part is scored as more likely to be spam,
+ * and some mail apps show the text part.
+ */
+export const htmlToText = (html) =>
+  String(html || "")
+    .replace(/<(style|script|head)[\s\S]*?<\/\1>/gi, "")
+    // Keep where a link goes: "label (https://...)", or just the address.
+    .replace(/<a\b[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => {
+      const text = label.replace(/<[^>]+>/g, "").trim();
+      return !text || text === href ? href : `${text} (${href})`;
+    })
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|tr|li|table)>/gi, "\n")
+    .replace(/<\/(td|th)>/gi, "  ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => ENTITIES[entity])
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
 const sendWithResend = async (to, subject, html) => {
   const response = await fetch(RESEND_URL, {
     method: "POST",
@@ -24,7 +49,7 @@ const sendWithResend = async (to, subject, html) => {
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ from: mailFrom(), to, subject, html }),
+    body: JSON.stringify({ from: mailFrom(), to, subject, html, text: htmlToText(html) }),
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
   if (!response.ok) {
@@ -56,7 +81,7 @@ const getTransporter = () => {
 };
 
 const sendWithSmtp = (to, subject, html) =>
-  getTransporter().sendMail({ from: mailFrom(), to, subject, html });
+  getTransporter().sendMail({ from: mailFrom(), to, subject, html, text: htmlToText(html) });
 
 /** The sample accounts have addresses that cannot receive mail. */
 const isDemoAddress = (to) =>

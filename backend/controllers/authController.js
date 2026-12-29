@@ -2,6 +2,13 @@ import crypto from "crypto";
 import User from "../models/User.js";
 import sendEmail from "../utils/sendEmail.js";
 import { str, EMAIL_RE } from "../utils/validate.js";
+import { verificationEmail, passwordResetEmail } from "../utils/emailTemplates.js";
+
+/** Where the link in a verification email points. */
+const verifyUrlFor = (token) =>
+  process.env.NODE_ENV === "development"
+    ? `http://localhost:5173/verify-email/${token}`
+    : `${process.env.CLIENT_URL}/verify-email/${token}`;
 import { DEMO_ACCOUNTS, DEMO_EMAIL_DOMAIN } from "../demo/catalog.js";
 import { prepareDemoWorld } from "../demo/world.js";
 import { refuseDemo } from "../demo/guard.js";
@@ -112,29 +119,14 @@ export const registerUser = async (req, res) => {
     emailVerificationToken: verificationToken,
     emailVerificationExpires: verificationTokenExpire,
   });
-  const nodeEnv = process.env.NODE_ENV;
-  let verifyURL = null;
-  if (nodeEnv === "development") {
-    // Use localhost for development
-    verifyURL = `http://localhost:5173/verify-email/${verificationToken}`;
-  } else {
-    // Use production URL for production
-    verifyURL = `${process.env.CLIENT_URL}/verify-email/${verificationToken}`;
-  }
-
-  const message = `
-    <h2>Welcome, ${user.name}</h2>
-    <p>Please verify your email by clicking the link below:</p>
-    <a href="${verifyURL}">${verifyURL}</a>
-    <p>This link will expire in 10 minutes.</p>
-  `;
+  const mail = verificationEmail(user.name, verifyUrlFor(verificationToken));
 
   // The account exists from here on. If the email cannot be sent, say so and
   // let the person ask for it again, instead of failing a sign-up that a
   // second try would then reject as "User already exists".
   let emailSent = true;
   try {
-    await sendEmail(user.email, "Verify Your Email", message);
+    await sendEmail(user.email, mail.subject, mail.html);
   } catch (error) {
     emailSent = false;
     console.error("Verification email failed:", error.message);
@@ -306,26 +298,10 @@ export const resendVerificationEmail = async (req, res) => {
   user.emailVerificationExpires = Date.now() + 10 * 60 * 1000;
 
   await user.save();
-  // Use the environment variable to determine the URL
-  const nodeEnv = process.env.NODE_ENV;
-  let verifyURL = null;
-  if (nodeEnv === "development") {
-    // Use localhost for development
-    verifyURL = `http://localhost:5173/verify-email/${verificationToken}`;
-  } else {
-    // Use production URL for production
-    verifyURL = `${process.env.CLIENT_URL}/verify-email/${verificationToken}`;
-  }
-  
-  const message = `
-    <h2>Hello, ${user.name}</h2>
-    <p>Please verify your email by clicking the link below:</p>
-    <a href="${verifyURL}">${verifyURL}</a>
-    <p>This link will expire in 10 minutes.</p>
-  `;
+  const mail = verificationEmail(user.name, verifyUrlFor(verificationToken));
 
   try {
-    await sendEmail(user.email, "Resend Email Verification", message);
+    await sendEmail(user.email, mail.subject, mail.html);
   } catch (error) {
     console.error("Verification email failed:", error.message);
     return res.status(502).json({
@@ -405,13 +381,9 @@ export const sendOtp = async (req, res) => {
 
     await user.save();
 
-    const message = `
-      <h2>Hello, ${user.name}</h2>
-      <p>Your OTP for password reset is: <strong>${otp}</strong></p>
-      <p>This OTP will expire in 10 minutes.</p>
-    `;
+    const mail = passwordResetEmail(user.name, otp);
 
-    await sendEmail(user.email, "Password Reset OTP", message);
+    await sendEmail(user.email, mail.subject, mail.html);
 
     return res.status(200).json({
       success: true,

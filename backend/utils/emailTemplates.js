@@ -44,6 +44,41 @@ const baseTemplate = (title, content) => `
 </html>
 `;
 
+const escapeHtml = (text) =>
+  String(text ?? "").replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+
+// ─── Account emails ───
+// Sent in the same layout as the order emails. A bare page with nothing but a
+// link reads like spam to mail filters; these say who is writing and why.
+
+export const verificationEmail = (userName, verifyUrl) => {
+  const content = `
+    <p>Hi ${escapeHtml(userName)},</p>
+    <p>Thanks for signing up for ShopEase. Confirm that this is your email address to finish creating your account.</p>
+    <p style="margin:24px 0;"><a class="btn" href="${verifyUrl}">Verify my email</a></p>
+    <p>If the button does not work, open this link:</p>
+    <p><a href="${verifyUrl}">${verifyUrl}</a></p>
+    <p>The link works for 10 minutes. If you did not sign up, you can ignore this email.</p>
+  `;
+  return {
+    subject: "Verify your email for ShopEase",
+    html: baseTemplate("Verify your email", content),
+  };
+};
+
+export const passwordResetEmail = (userName, otp) => {
+  const content = `
+    <p>Hi ${escapeHtml(userName)},</p>
+    <p>Use this code to reset your ShopEase password:</p>
+    <p style="font-size:28px; letter-spacing:4px; margin:24px 0;"><strong>${otp}</strong></p>
+    <p>The code works for 10 minutes. If you did not ask for it, you can ignore this email; your password stays the same.</p>
+  `;
+  return {
+    subject: "Your ShopEase password reset code",
+    html: baseTemplate("Reset your password", content),
+  };
+};
+
 const formatCurrency = (amount) =>
   `₹${Number(amount).toFixed(2)}`;
 

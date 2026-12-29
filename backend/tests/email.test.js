@@ -7,7 +7,8 @@ vi.mock('nodemailer', () => ({
   default: { createTransport: vi.fn(() => ({ sendMail })) },
 }));
 
-const { default: sendEmail } = await vi.importActual('../utils/sendEmail.js');
+const { default: sendEmail, htmlToText } = await vi.importActual('../utils/sendEmail.js');
+const { verificationEmail, passwordResetEmail } = await import('../utils/emailTemplates.js');
 const { default: nodemailer } = await import('nodemailer');
 
 const fetchMock = vi.fn();
@@ -39,6 +40,7 @@ describe('sending email', () => {
       to: 'buyer@example.test',
       subject: 'Your order',
       html: '<p>Thanks</p>',
+      text: 'Thanks',
     });
     expect(sendMail).not.toHaveBeenCalled();
   });
@@ -65,6 +67,7 @@ describe('sending email', () => {
       to: 'buyer@example.test',
       subject: 'Your order',
       html: '<p>Thanks</p>',
+      text: 'Thanks',
     });
   });
 
@@ -80,5 +83,36 @@ describe('sending email', () => {
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(sendMail).not.toHaveBeenCalled();
+  });
+});
+
+describe('the plain-text part', () => {
+  it('keeps the words and where each link goes, and drops the markup', () => {
+    const html = `
+      <html><head><style>.btn { color: red; }</style></head><body>
+        <h2>Verify your email</h2>
+        <p>Hi Asha &amp; co,</p>
+        <p><a class="btn" href="https://shop.example/verify/abc">Verify my email</a></p>
+        <p><a href="https://shop.example/verify/abc">https://shop.example/verify/abc</a></p>
+      </body></html>`;
+    const text = htmlToText(html);
+    expect(text).toContain('Verify your email');
+    expect(text).toContain('Hi Asha & co,');
+    expect(text).toContain('Verify my email (https://shop.example/verify/abc)');
+    expect(text).not.toMatch(/<|>|color: red/);
+    // A link whose label is its own address is written once
+    expect(text.match(/https:\/\/shop\.example\/verify\/abc/g)).toHaveLength(2);
+  });
+
+  it('is sent with the account emails, which name the sender and the reason', () => {
+    const verify = verificationEmail('Asha <b>x</b>', 'https://shop.example/verify/abc');
+    expect(verify.subject).toBe('Verify your email for ShopEase');
+    expect(verify.html).not.toContain('<b>x</b>'); // the name is escaped
+    expect(htmlToText(verify.html)).toContain('https://shop.example/verify/abc');
+
+    const reset = passwordResetEmail('Asha', '123456');
+    expect(reset.subject).toBe('Your ShopEase password reset code');
+    expect(reset.html).toContain('<strong>123456</strong>');
+    expect(htmlToText(reset.html)).toContain('123456');
   });
 });
