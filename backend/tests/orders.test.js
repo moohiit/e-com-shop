@@ -7,6 +7,8 @@ import SellerTransaction from '../models/SellerTransaction.js';
 import Transaction from '../models/Transaction.js';
 import Product from '../models/Product.js';
 import { razorpayInstance } from '../config/razorpay.js';
+import { placeOrder, PAYMENT_ONLINE } from '../utils/placeOrder.js';
+import { priceOrderItems } from '../utils/pricing.js';
 import { makeUser, makeProduct, makeAddress, auth, razorpaySignature } from './helpers.js';
 
 const stockOf = async (product) => (await Product.findById(product._id)).stock;
@@ -138,6 +140,7 @@ describe('online payment', () => {
     const sent = razorpayInstance.orders.create.mock.calls[0][0];
     expect(sent.amount).toBe(26240);
     expect(sent.notes.userId).toBe(buyer._id.toString());
+
   });
 
   it('will not start a payment from an amount alone, or for more than is in stock', async () => {
@@ -216,5 +219,32 @@ describe('online payment', () => {
     expect(await Order.countDocuments()).toBe(1);
     expect(await stockOf(cheap)).toBe(8);
     expect(razorpayInstance.payments.refund).not.toHaveBeenCalled();
+  });
+
+  it('leaves nothing behind when an order cannot be written completely', async () => {
+    await Transaction.init(); // the rule that a payment id is used once
+    const priced = await priceOrderItems([{ product: cheap._id.toString(), quantity: 2 }]);
+    const order = {
+      user: buyer,
+      priced,
+      shippingAddress: address._id,
+      paymentMethod: PAYMENT_ONLINE,
+      payment: { paymentId: 'pay_used_twice' },
+    };
+
+    const first = await placeOrder(order);
+    // The second attempt fails on its last write, the payment record.
+    await expect(placeOrder(order)).rejects.toMatchObject({ code: 11000 });
+
+    expect((await Order.find()).map((o) => o._id.toString())).toEqual([first.order._id.toString()]);
+    expect(await SellerOrder.countDocuments()).toBe(1);
+    expect(await SellerTransaction.countDocuments()).toBe(1);
+    expect(await Transaction.countDocuments()).toBe(1);
+
+    // What was written is complete: the order points at its parts.
+    const saved = await Order.findById(first.order._id);
+    expect(saved.sellerOrders).toHaveLength(1);
+    expect(await SellerOrder.countDocuments({ _id: saved.sellerOrders[0], order: saved._id })).toBe(1);
+    expect(saved.transaction.toString()).toBe(first.transaction._id.toString());
   });
 });

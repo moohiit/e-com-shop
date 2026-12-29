@@ -366,6 +366,25 @@ describe('reset on every demo login', () => {
     expect(await Order.countDocuments({ _id: order._id })).toBe(1);
     expect(await Order.countDocuments()).toBe(DEMO_ORDERS.length + 1);
   });
+
+  // A visitor waits for the reset, and nearly all of that wait is trips to
+  // the database. Written one document at a time it took 122 of them.
+  it('does its work in a few batches, not one document at a time', async () => {
+    await demo('buyer'); // the first login also creates the sample store
+
+    const calls = [];
+    mongoose.set('debug', (collection, method) => calls.push(`${collection}.${method}`));
+    try {
+      await demo('buyer');
+    } finally {
+      mongoose.set('debug', false);
+    }
+
+    expect(calls.length).toBeLessThanOrEqual(30);
+    for (const collection of ['addresses', 'orders', 'sellerorders', 'transactions', 'sellertransactions', 'returns']) {
+      expect(calls.filter((call) => call.startsWith(`${collection}.insert`))).toEqual([`${collection}.insertMany`]);
+    }
+  });
 });
 
 describe('what the demo shopper may do', () => {

@@ -50,14 +50,12 @@ export const parseOrderItems = (orderItems) => {
 };
 
 /**
- * Prices validated order lines from the database. Nothing is reserved here.
+ * Prices validated order lines against products that are already loaded
+ * (byId: product id as a string -> Product document). Reads nothing.
  * Returns { error, status } when a product is missing, inactive or short on
- * stock; otherwise the lines and every total, all computed on the server.
+ * stock; otherwise the lines and every total.
  */
-export const priceOrderItems = async (items) => {
-  const products = await Product.find({ _id: { $in: items.map((i) => i.product) } });
-  const byId = new Map(products.map((p) => [p._id.toString(), p]));
-
+export const priceLines = (items, byId) => {
   let itemsPrice = 0;
   let totalDiscount = 0;
   let taxPrice = 0;
@@ -103,6 +101,15 @@ export const priceOrderItems = async (items) => {
     shippingPrice,
     totalPrice: +(itemsTotal + shippingPrice).toFixed(2),
   };
+};
+
+/**
+ * Prices validated order lines from the database. Nothing is reserved here.
+ * Returns what priceLines returns, all computed on the server.
+ */
+export const priceOrderItems = async (items) => {
+  const products = await Product.find({ _id: { $in: items.map((i) => i.product) } });
+  return priceLines(items, new Map(products.map((p) => [p._id.toString(), p])));
 };
 
 /**

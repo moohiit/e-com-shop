@@ -8,7 +8,13 @@
 //     (see onlySampleProducts in guard.js).
 //   - Safe to run again. Everything is found by a fixed key (an email or a
 //     demoKey), so a second run creates nothing.
+//
+// A visitor waits for all of this after pressing a demo button, and most of
+// that wait is the trips to the database. So whatever does not depend on an
+// earlier answer is sent together, and the starting state is built in memory
+// and written with one insert per collection.
 import crypto from "crypto";
+import mongoose from "mongoose";
 import slugify from "slugify";
 import cloudinary from "../config/cloudinary.js";
 import User from "../models/User.js";
@@ -27,8 +33,8 @@ import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import SellerApplication from "../models/SellerApplication.js";
 import DemoUpload from "../models/DemoUpload.js";
-import { priceOrderItems } from "../utils/pricing.js";
-import { placeOrder, PAYMENT_COD, PAYMENT_ONLINE } from "../utils/placeOrder.js";
+import { priceLines } from "../utils/pricing.js";
+import { buildOrderDocuments, PAYMENT_COD, PAYMENT_ONLINE } from "../utils/placeOrder.js";
 import { getDemoUserIds } from "./guard.js";
 import {
   DEMO_ACCOUNTS,
@@ -69,11 +75,36 @@ const productFields = (def, sellerId, categories) => ({
   seller: sellerId,
 });
 
+/**
+ * Promise.all that waits for every promise before it fails, so nothing of a
+ * failed reset is still being written when the next one starts.
+ */
+const settleAll = async (promises) => {
+  const results = await Promise.allSettled(promises);
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed) throw failed.reason;
+  return results.map((result) => result.value);
+};
+
 /* ---------- Creating what is missing ---------- */
 
-const ensurePeople = async () => {
-  const emails = Object.values(PEOPLE).map((p) => p.email);
-  const found = await User.find({ email: { $in: emails } });
+/**
+ * What already exists: the accounts, the sample categories and the sample
+ * products. The three reads do not depend on each other.
+ */
+const readCatalogue = () =>
+  Promise.all([
+    User.find({ email: { $in: Object.values(PEOPLE).map((p) => p.email) } }),
+    Category.find({
+      $or: [
+        { demoKey: { $in: DEMO_CATEGORIES.map((c) => c.key) } },
+        { slug: { $in: DEMO_CATEGORIES.map((c) => c.slug) } },
+      ],
+    }),
+    Product.find({ demoKey: { $in: DEMO_PRODUCTS.map((p) => p.key) } }),
+  ]);
+
+const ensurePeople = async (found) => {
   const byEmail = new Map(found.map((u) => [u.email, u]));
   const people = {};
   let createdAny = false;
@@ -117,13 +148,7 @@ const ensurePeople = async () => {
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const ensureCategories = async () => {
-  const found = await Category.find({
-    $or: [
-      { demoKey: { $in: DEMO_CATEGORIES.map((c) => c.key) } },
-      { slug: { $in: DEMO_CATEGORIES.map((c) => c.slug) } },
-    ],
-  });
+const ensureCategories = async (found) => {
   const categories = new Map();
 
   for (const def of DEMO_CATEGORIES) {
@@ -159,8 +184,7 @@ const ensureCategories = async () => {
   return categories;
 };
 
-const ensureProducts = async (seller, categories) => {
-  const found = await Product.find({ demoKey: { $in: DEMO_PRODUCTS.map((p) => p.key) } });
+const ensureProducts = async (found, seller, categories) => {
   const products = new Map(found.map((p) => [p.demoKey, p]));
 
   const missing = DEMO_PRODUCTS.filter((def) => !products.has(def.key));
@@ -218,17 +242,27 @@ const ensureSellerApplications = async (people) => {
   );
 };
 
+/** The accounts and the catalogue: what everything else refers to. */
+const ensureCatalogue = async () => {
+  const [foundPeople, foundCategories, foundProducts] = await readCatalogue();
+  const people = await ensurePeople(foundPeople);
+  const categories = await ensureCategories(foundCategories);
+  const products = await ensureProducts(foundProducts, people.seller, categories);
+  return { people, categories, products };
+};
+
+/** The sample reviews and seller applications. Only ever added, never reset. */
+const ensureExtras = ({ people, products }) =>
+  settleAll([ensureReviews(people, products), ensureSellerApplications(people)]);
+
 /**
  * Makes sure the demo accounts and the sample catalogue exist.
  * Returns { people, categories, products }, each keyed as in catalog.js.
  */
 export const ensureDemoWorld = async () => {
-  const people = await ensurePeople();
-  const categories = await ensureCategories();
-  const products = await ensureProducts(people.seller, categories);
-  await ensureReviews(people, products);
-  await ensureSellerApplications(people);
-  return { people, categories, products };
+  const world = await ensureCatalogue();
+  await ensureExtras(world);
+  return world;
 };
 
 /* ---------- Product photos ---------- */
@@ -382,20 +416,26 @@ const itemState = (spec, productKey, now) => {
   return state;
 };
 
-/** Creates one sample order through the same code a real checkout uses. */
-const placeSampleOrder = async (spec, world, addresses, now) => {
+/**
+ * Builds one sample order in memory, with the same code a real checkout
+ * builds its documents with, and moves it to the state the sample describes.
+ * Saves nothing. `pricedFrom` maps a product id to the product as it will be
+ * once the reset has restored it.
+ */
+const buildSampleOrder = (spec, world, pricedFrom, addresses, now) => {
   const { people, products } = world;
   const buyer = people[spec.buyer];
   const online = spec.payment === "online";
   const placedAt = new Date(now - spec.placedAgo);
   const productKey = (id) => keyOf(products, id.toString());
 
-  const priced = await priceOrderItems(
-    spec.items.map(([key, quantity]) => ({ product: products.get(key)._id.toString(), quantity }))
+  const priced = priceLines(
+    spec.items.map(([key, quantity]) => ({ product: products.get(key)._id.toString(), quantity })),
+    pricedFrom
   );
   if (priced.error) throw new Error(`Sample order could not be priced: ${priced.error}`);
 
-  const { order, transaction } = await placeOrder({
+  const { order, sellerOrders, sellerTransactions, transaction } = buildOrderDocuments({
     user: buyer,
     priced,
     shippingAddress: addresses.get(spec.buyer),
@@ -405,14 +445,12 @@ const placeSampleOrder = async (spec, world, addresses, now) => {
       : null,
   });
 
-  // The order was just created as "placed now, processing". Move it to where
-  // the sample says it is. Dates are written with the driver because
-  // createdAt cannot be changed through the model.
-  const withState = (items) =>
-    items.map((item) => ({
-      ...item.toObject(),
-      ...itemState(spec, productKey(item.product), now),
-    }));
+  // What was built is an order "placed now, processing". Move it to where the
+  // sample says it is.
+  const setItemStates = (items) => {
+    for (const item of items) item.set(itemState(spec, productKey(item.product), now));
+  };
+  const dates = { createdAt: placedAt, updatedAt: placedAt };
 
   // Cash on delivery counts as paid once everything has been delivered.
   const delivered = spec.state === "Delivered";
@@ -421,42 +459,23 @@ const placeSampleOrder = async (spec, world, addresses, now) => {
     : delivered
       ? { isPaid: true, paidAt: new Date(now - spec.deliveredAgo) }
       : {};
-  const dates = { createdAt: placedAt, updatedAt: placedAt };
 
-  const sellerOrders = await SellerOrder.find({ _id: { $in: order.sellerOrders } });
-  await Promise.all([
-    Order.collection.updateOne(
-      { _id: order._id },
-      { $set: { orderItems: withState(order.orderItems), ...paid, ...dates } }
-    ),
-    ...sellerOrders.map((sellerOrder) =>
-      SellerOrder.collection.updateOne(
-        { _id: sellerOrder._id },
-        {
-          $set: {
-            items: withState(sellerOrder.items),
-            ...(online ? { isPaid: true, paidAt: placedAt } : {}),
-            ...dates,
-          },
-        }
-      )
-    ),
-    transaction &&
-      Transaction.collection.updateOne(
-        { _id: transaction._id },
-        { $set: { paymentTime: placedAt, ...dates } }
-      ),
-    online &&
-      SellerTransaction.collection.updateMany(
-        { sellerOrder: { $in: order.sellerOrders } },
-        { $set: { paymentTime: placedAt, ...dates } }
-      ),
-  ]);
+  setItemStates(order.orderItems);
+  order.set({ ...paid, ...dates });
+  for (const sellerOrder of sellerOrders) {
+    setItemStates(sellerOrder.items);
+    sellerOrder.set({ ...(online ? { isPaid: true, paidAt: placedAt } : {}), ...dates });
+  }
+  for (const payment of [transaction, ...sellerTransactions]) {
+    if (payment) payment.set({ paymentTime: placedAt, ...dates });
+  }
 
+  let returnRequest = null;
   const returned = spec.returnRequest;
   if (returned) {
     const line = priced.lines.find((l) => productKey(l.product) === returned.product);
-    await Return.create({
+    const requestedAt = new Date(now - returned.requestedAgo);
+    returnRequest = new Return({
       order: order._id,
       user: buyer._id,
       seller: line.seller,
@@ -473,10 +492,15 @@ const placeSampleOrder = async (spec, world, addresses, now) => {
             resolvedAt: new Date(now - returned.resolvedAgo),
           }
         : {}),
-      createdAt: new Date(now - returned.requestedAgo),
+      createdAt: requestedAt,
+      updatedAt: requestedAt,
     });
   }
+
+  return { order, sellerOrders, sellerTransactions, transaction, returnRequest };
 };
+
+const idsOf = (docs) => docs.map((doc) => doc._id);
 
 /**
  * Wipes what visitors changed and restores the starting state: the sample
@@ -489,57 +513,92 @@ export const resetDemoWorld = async (world) => {
   const demoUsers = Object.values(people).map((u) => u._id);
   const now = Date.now();
 
-  const [sellerOrderIds, conversationIds] = await Promise.all([
-    SellerOrder.find({ user: { $in: demoUsers } }).distinct("_id"),
-    Conversation.find({ participants: { $in: demoUsers } }).distinct("_id"),
-    removeDemoUploads(),
-  ]);
-
-  await Promise.all([
-    Order.deleteMany({ user: { $in: demoUsers } }),
-    SellerOrder.deleteMany({ _id: { $in: sellerOrderIds } }),
-    Transaction.deleteMany({ user: { $in: demoUsers } }),
-    SellerTransaction.deleteMany({ sellerOrder: { $in: sellerOrderIds } }),
-    Return.deleteMany({ user: { $in: demoUsers } }),
-    Cart.deleteMany({ user: { $in: demoUsers } }),
-    Wishlist.deleteMany({ user: { $in: demoUsers } }),
-    Address.deleteMany({ user: { $in: demoUsers } }),
-    Message.deleteMany({ conversation: { $in: conversationIds } }),
-    Conversation.deleteMany({ _id: { $in: conversationIds } }),
-    Product.deleteMany({ seller: people.seller._id, isDemoDraft: true }),
-  ]);
+  // The starting state, built in memory first.
 
   // Sample products back to their listed details and stock, which also
-  // returns whatever the wiped orders had taken. Photos are left alone unless
-  // a product has lost all of them.
-  await Product.bulkWrite([
-    ...DEMO_PRODUCTS.map((def) => ({
-      updateOne: {
-        filter: { demoKey: def.key },
-        update: { $set: productFields(def, people.seller._id, categories) },
-      },
-    })),
-    ...DEMO_PRODUCTS.map((def) => ({
-      updateOne: {
-        filter: { demoKey: def.key, "images.0": { $exists: false } },
-        update: { $set: { images: [remoteImage("products", def.key, def.photo)] } },
-      },
-    })),
-  ]);
+  // returns whatever the wiped orders had taken. The copies in memory get the
+  // same values now, because the sample orders are priced from them.
+  const restored = new Map();
+  for (const def of DEMO_PRODUCTS) {
+    const product = products.get(def.key);
+    product.set(productFields(def, people.seller._id, categories));
+    restored.set(product._id.toString(), product);
+  }
 
-  // The starting state.
-  const addressDocs = await Address.insertMany(
-    Object.entries(DEMO_ADDRESSES).map(([key, address]) => ({ ...address, user: people[key]._id }))
+  const addresses = new Map(
+    Object.keys(DEMO_ADDRESSES).map((key) => [key, new mongoose.Types.ObjectId()])
   );
-  const addresses = new Map(Object.keys(DEMO_ADDRESSES).map((key, i) => [key, addressDocs[i]._id]));
+  const addressDocs = Object.entries(DEMO_ADDRESSES).map(([key, address]) => ({
+    ...address,
+    _id: addresses.get(key),
+    user: people[key]._id,
+  }));
 
-  await Promise.all([
-    Wishlist.create({
-      user: people.buyer._id,
-      products: DEMO_WISHLIST.map((key) => products.get(key)._id),
-    }),
-    ...DEMO_ORDERS.map((spec) => placeSampleOrder(spec, world, addresses, now)),
-  ]);
+  const samples = DEMO_ORDERS.map((spec) => buildSampleOrder(spec, world, restored, addresses, now));
+  const orders = samples.map((sample) => sample.order);
+  const sellerOrders = samples.flatMap((sample) => sample.sellerOrders);
+  const transactions = samples.map((sample) => sample.transaction).filter(Boolean);
+  const sellerTransactions = samples.flatMap((sample) => sample.sellerTransactions);
+  const returns = samples.map((sample) => sample.returnRequest).filter(Boolean);
+
+  const wipeAndRestore = async () => {
+    const [oldSellerOrders, oldConversations] = await Promise.all([
+      SellerOrder.find({ user: { $in: demoUsers } }).distinct("_id"),
+      Conversation.find({ participants: { $in: demoUsers } }).distinct("_id"),
+    ]);
+
+    // Out with the old and in with the new, together. Each delete either
+    // names the old documents or leaves out the new ones, so it does not
+    // matter which of these reaches the database first.
+    await settleAll([
+      Order.deleteMany({ user: { $in: demoUsers }, _id: { $nin: idsOf(orders) } }),
+      SellerOrder.deleteMany({ _id: { $in: oldSellerOrders } }),
+      Transaction.deleteMany({ user: { $in: demoUsers }, _id: { $nin: idsOf(transactions) } }),
+      SellerTransaction.deleteMany({ sellerOrder: { $in: oldSellerOrders } }),
+      Return.deleteMany({ user: { $in: demoUsers }, _id: { $nin: idsOf(returns) } }),
+      Cart.deleteMany({ user: { $in: demoUsers } }),
+      Address.deleteMany({ user: { $in: demoUsers }, _id: { $nin: [...addresses.values()] } }),
+      Message.deleteMany({ conversation: { $in: oldConversations } }),
+      Conversation.deleteMany({ _id: { $in: oldConversations } }),
+      Product.deleteMany({ seller: people.seller._id, isDemoDraft: true }),
+
+      // Photos are left alone unless a product has lost all of them.
+      Product.bulkWrite([
+        ...DEMO_PRODUCTS.map((def) => ({
+          updateOne: {
+            filter: { demoKey: def.key },
+            update: { $set: productFields(def, people.seller._id, categories) },
+          },
+        })),
+        ...DEMO_PRODUCTS.map((def) => ({
+          updateOne: {
+            filter: { demoKey: def.key, "images.0": { $exists: false } },
+            update: { $set: { images: [remoteImage("products", def.key, def.photo)] } },
+          },
+        })),
+      ]),
+
+      // A wishlist is one document per account, so the shopper's is
+      // overwritten where it is and the other accounts' are removed.
+      Wishlist.deleteMany({
+        user: { $in: demoUsers.filter((id) => !id.equals(people.buyer._id)) },
+      }),
+      Wishlist.updateOne(
+        { user: people.buyer._id },
+        { $set: { products: DEMO_WISHLIST.map((key) => products.get(key)._id) } },
+        { upsert: true }
+      ),
+
+      Address.insertMany(addressDocs),
+      Order.insertMany(orders),
+      SellerOrder.insertMany(sellerOrders),
+      Transaction.insertMany(transactions),
+      SellerTransaction.insertMany(sellerTransactions),
+      Return.insertMany(returns),
+    ]);
+  };
+
+  await settleAll([removeDemoUploads(), wipeAndRestore()]);
 };
 
 /* ---------- One at a time ---------- */
@@ -553,8 +612,10 @@ let queue = Promise.resolve();
  */
 export const prepareDemoWorld = () => {
   const run = queue.then(async () => {
-    const world = await ensureDemoWorld();
-    await resetDemoWorld(world);
+    const world = await ensureCatalogue();
+    // The reset does not touch reviews or seller applications, so making sure
+    // of those does not have to finish first.
+    await settleAll([ensureExtras(world), resetDemoWorld(world)]);
     copyDemoImagesInBackground();
     return world;
   });
