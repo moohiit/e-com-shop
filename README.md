@@ -223,6 +223,13 @@ A feature checklist with what is and is not built is in [FEATURES.md](FEATURES.m
 
 Sample product and category photos are from [Unsplash](https://unsplash.com), used under the [Unsplash License](https://unsplash.com/license). Brand names and product details in the sample catalogue are made up.
 
+## More projects
+
+- [AI Playground](https://github.com/moohiit/ai-playground): ten GenAI tools in one Next.js app, plus Splitzy, its AI expense tracker [on Google Play](https://play.google.com/store/apps/details?id=com.moohiit.expensetracker) · [live](https://aiplayground.mohitpatel.org)
+- [PrivateChat](https://github.com/moohiit/PrivateChat): one-to-one chat encrypted in the browser; the servers relay only ciphertext · [live demo](https://chat.mohitpatel.org/demo)
+- [SastaGram](https://github.com/moohiit/sastagram): social app with stories, polls and real-time chat · [live](https://sastagram.mohitpatel.org)
+- [Portfolio](https://github.com/moohiit/portfolio): every project above with its build story · [mohitpatel.org](https://mohitpatel.org)
+
 ## Author
 
 **Mohit Patel** · https://mohitpatel.org · GitHub [@moohiit](https://github.com/moohiit)
