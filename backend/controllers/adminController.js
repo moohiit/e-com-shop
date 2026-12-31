@@ -2,6 +2,7 @@ import Product from "../models/Product.js";
 import User from "../models/User.js";
 import Category from "../models/Category.js";
 import Order from "../models/Order.js";
+import { serverError } from "../utils/http.js";
 
 // Never part of an API response, not even for an admin.
 const PRIVATE_USER_FIELDS =
@@ -61,10 +62,7 @@ export const getAllUsers = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    return res.status(500).json({
-      success: false,
-      message: error.message || "Internal Server Error",
-    });
+    return serverError(res, error, "Internal Server Error");
   }
 };
 
@@ -80,10 +78,7 @@ export const getUserById = async (req, res) => {
     res.json({ success: true, data: user });
   } catch (error) {
     console.error(error);
-    res.status(500).json({
-      success: false,
-      message: error.message || " Internal Server Error",
-    });
+    serverError(res, error, "Internal Server Error");
   }
 };
 
@@ -108,10 +103,7 @@ export const updateUser = async (req, res) => {
     res.json({ success: true, data: user });
   } catch (error) {
     console.error(error);
-    res.status(500).json({
-      success: false,
-      message: error.message || "Internal Server Error",
-    });
+    serverError(res, error, "Internal Server Error");
   }
 };
 
@@ -370,9 +362,6 @@ export const getDashboardData = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    res.status(500).json({
-      success: false,
-      message: error.message || "Internal Server Error",
-    });
+    serverError(res, error, "Internal Server Error");
   }
 };

@@ -2,6 +2,7 @@ import SellerApplication from "../models/SellerApplication.js";
 import User from "../models/User.js";
 import { sendEmailInBackground } from "../utils/notify.js";
 import { sellerApplicationStatusEmail } from "../utils/emailTemplates.js";
+import { serverError } from "../utils/http.js";
 
 // User: Submit seller application
 export const submitApplication = async (req, res) => {
@@ -45,7 +46,7 @@ export const submitApplication = async (req, res) => {
 
     res.status(201).json({ success: true, application, message: "Application submitted successfully" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -57,7 +58,7 @@ export const getMyApplication = async (req, res) => {
 
     res.json({ success: true, applications });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -86,7 +87,7 @@ export const getAllApplications = async (req, res) => {
       },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -134,6 +135,6 @@ export const reviewApplication = async (req, res) => {
 
     res.json({ success: true, application, message: `Application ${status.toLowerCase()}` });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };

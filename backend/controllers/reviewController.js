@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Review from "../models/Review.js";
 import Product from "../models/Product.js";
 import Order from "../models/Order.js";
+import { serverError } from "../utils/http.js";
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -70,7 +71,7 @@ export const createReview = async (req, res) => {
         .status(400)
         .json({ success: false, message: "You have already reviewed this product." });
     }
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -109,7 +110,7 @@ export const getProductReviews = async (req, res) => {
       },
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -146,7 +147,7 @@ export const updateReview = async (req, res) => {
 
     res.json({ success: true, review: populated });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -182,7 +183,7 @@ export const deleteReview = async (req, res) => {
 
     res.json({ success: true, message: "Review deleted." });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -204,6 +205,6 @@ export const getUserReview = async (req, res) => {
 
     res.json({ success: true, review: review || null });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };

@@ -1,4 +1,5 @@
 import Cart from "../models/Cart.js";
+import { serverError } from "../utils/http.js";
 
 const populateCart = (query) =>
   query.populate({
@@ -26,7 +27,7 @@ export const getCart = async (req, res) => {
 
     res.json({ success: true, items: cart.items });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -57,7 +58,7 @@ export const syncCart = async (req, res) => {
     // A product that no longer exists (or is hidden) comes back empty.
     res.json({ success: true, items: populated.items.filter((item) => item.product) });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -90,7 +91,7 @@ export const addToCart = async (req, res) => {
 
     res.json({ success: true, message: "Added to cart" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -119,7 +120,7 @@ export const updateCartItem = async (req, res) => {
 
     res.json({ success: true, message: "Cart updated" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -138,7 +139,7 @@ export const removeFromCart = async (req, res) => {
 
     res.json({ success: true, message: "Removed from cart" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -152,6 +153,6 @@ export const clearCart = async (req, res) => {
     }
     res.json({ success: true, message: "Cart cleared" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };

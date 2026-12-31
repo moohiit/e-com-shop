@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import slugify from "slugify";
 import Category from "../models/Category.js";
+import { serverError } from "../utils/http.js";
 
 /**
  * Helper to compute ancestor IDs for a set of parents.
@@ -52,7 +53,7 @@ export const createCategory = async (req, res) => {
 
     res.status(201).json({ success: true, category });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -65,7 +66,7 @@ export const getCategories = async (_req, res) => {
     );
     res.json({ success: true, categories });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -77,7 +78,7 @@ export const getAllCategories = async (_req, res) => {
     );
     res.json({ success: true, categories });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -102,7 +103,7 @@ export const getCategoryById = async (req, res) => {
 
     res.json({ success: true, category });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -152,7 +153,7 @@ export const updateCategory = async (req, res) => {
     const updated = await category.save();
     res.json({ success: true, category: updated });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -175,7 +176,7 @@ export const deleteCategory = async (req, res) => {
 
     res.json({ success: true, message: "Category deleted successfully." });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -207,6 +208,6 @@ export const toggleCategory = async (req, res) => {
       category,
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };

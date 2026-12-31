@@ -2,6 +2,7 @@ import { parse } from "csv-parse/sync";
 import slugify from "slugify";
 import Product from "../models/Product.js";
 import Category from "../models/Category.js";
+import { serverError } from "../utils/http.js";
 
 export const bulkUploadProducts = async (req, res) => {
   try {
@@ -97,7 +98,7 @@ export const bulkUploadProducts = async (req, res) => {
     });
   } catch (error) {
     console.error("Bulk upload error:", error);
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 

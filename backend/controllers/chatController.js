@@ -3,6 +3,7 @@ import Message from "../models/Message.js";
 import User from "../models/User.js";
 import { isObjectId } from "../utils/validate.js";
 import { refuseDemo } from "../demo/guard.js";
+import { serverError } from "../utils/http.js";
 
 // Get or create a conversation between two users (optionally about a product)
 export const getOrCreateConversation = async (req, res) => {
@@ -56,7 +57,7 @@ export const getOrCreateConversation = async (req, res) => {
 
     res.json({ success: true, conversation });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -72,7 +73,7 @@ export const getMyConversations = async (req, res) => {
 
     res.json({ success: true, conversations });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -119,7 +120,7 @@ export const getMessages = async (req, res) => {
       pagination: { total, page, pages: Math.ceil(total / limit) },
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -180,6 +181,6 @@ export const sendMessage = async (req, res) => {
 
     res.status(201).json({ success: true, message: populated });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };

@@ -5,6 +5,7 @@ import {
   str,
   validPassword,
 } from "../utils/validate.js";
+import { serverError } from "../utils/http.js";
 
 // @desc    Get user profile (user only)
 // @route   GET /api/users/profile
@@ -79,7 +80,7 @@ export const updateUserProfile = async (req, res) => {
     });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
+    serverError(res, error, "Server error");
   }
 };
 
@@ -114,7 +115,7 @@ export const changeUserPassword = async (req, res) => {
     res.json({ success: true, message: 'Password updated successfully' });
   } catch (error) {
     console.error(error);
-    res.status(500).json({ success: false, message: error.message || 'Server error' });
+    serverError(res, error, "Server error");
   }
 };
 

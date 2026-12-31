@@ -1,4 +1,5 @@
 import Wishlist from "../models/Wishlist.js";
+import { serverError } from "../utils/http.js";
 
 // Get user's wishlist
 export const getWishlist = async (req, res) => {
@@ -22,7 +23,7 @@ export const getWishlist = async (req, res) => {
       products: wishlist?.products || [],
     });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -56,7 +57,7 @@ export const addToWishlist = async (req, res) => {
 
     res.json({ success: true, message: "Added to wishlist" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -79,7 +80,7 @@ export const removeFromWishlist = async (req, res) => {
 
     res.json({ success: true, message: "Removed from wishlist" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };
 
@@ -93,6 +94,6 @@ export const clearWishlist = async (req, res) => {
     }
     res.json({ success: true, message: "Wishlist cleared" });
   } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
+    serverError(res, error);
   }
 };

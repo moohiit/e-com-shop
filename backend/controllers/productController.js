@@ -7,6 +7,7 @@ import DemoUpload from "../models/DemoUpload.js";
 import cloudinary from "../config/cloudinary.js";
 import { DEMO_REFUSAL, refuseDemo } from "../demo/guard.js";
 import { str } from "../utils/validate.js";
+import { serverError } from "../utils/http.js";
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -146,7 +147,7 @@ export const createProduct = async (req, res) => {
 
     res.status(201).json({ success: true, product });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -244,7 +245,7 @@ export const listProducts = async (req, res, baseQuery = {}) => {
     });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -280,7 +281,7 @@ export const getProductById = async (req, res) => {
     }
     res.json({ success: true, product });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -328,7 +329,7 @@ export const updateProduct = async (req, res) => {
     const updated = await product.save();
     res.json({ success: true, product: updated, message: "Product updated." });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -375,7 +376,7 @@ export const deleteProduct = async (req, res) => {
     await Product.deleteOne({ _id: product._id });
     res.json({ success: true, message: "Product deleted permanently." });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -408,7 +409,7 @@ export const toggleProductStatus = async (req, res) => {
       product,
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -418,7 +419,7 @@ export const getProductCount = async (_req, res) => {
     const count = await Product.countDocuments({ isActive: true });
     res.json({ success: true, count });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -447,7 +448,7 @@ export const getProductsByCategory = async (req, res) => {
 
     res.json({ success: true, products });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -494,7 +495,7 @@ export const bulkUpdateStock = async (req, res) => {
 
     res.json({ success: true, results });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -518,7 +519,7 @@ export const getRelatedProducts = async (req, res) => {
 
     res.json({ success: true, products: related });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -542,6 +543,6 @@ export const getLowStockProducts = async (req, res) => {
 
     res.json({ success: true, products });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
