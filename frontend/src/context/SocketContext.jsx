@@ -8,12 +8,13 @@ export const useSocket = () => useContext(SocketContext);
 
 export function SocketProvider({ children }) {
   const [socket, setSocket] = useState(null);
-  const { token, user } = useSelector((state) => state.auth);
+  const user = useSelector((state) => state.auth.user);
 
   useEffect(() => {
-    if (token && user) {
+    if (user) {
+      // Signed in by the httpOnly cookie, which the handshake carries.
       const newSocket = io("/", {
-        auth: { token },
+        withCredentials: true,
         transports: ["websocket", "polling"],
       });
 
@@ -38,7 +39,7 @@ export function SocketProvider({ children }) {
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [token, user?._id]);
+  }, [user?._id]);
 
   return (
     <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>

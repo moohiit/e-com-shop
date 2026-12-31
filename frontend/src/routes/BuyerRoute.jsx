@@ -8,11 +8,11 @@ import { usePurchaseMode } from "../hooks/usePurchaseMode";
  * redirected to their own dashboard so they stay in their role context.
  */
 export default function BuyerRoute({ children, requireAuth = false }) {
-  const { user, token } = useSelector((state) => state.auth);
+  const user = useSelector((state) => state.auth.user);
   const [purchaseMode] = usePurchaseMode();
   const location = useLocation();
 
-  if (requireAuth && (!token || !user)) {
+  if (requireAuth && !user) {
     return <Navigate to="/auth/login" state={{ from: location }} replace />;
   }
 

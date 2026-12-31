@@ -9,15 +9,20 @@ import {
   sendOtp,
   verifyOtp,
   resetPassword,
-  demoLogin
+  demoLogin,
+  getSession,
 } from "../controllers/authController.js";
+import { protect } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 
 router.post("/register", registerUser);
 router.post("/login", loginUser);
 router.post("/demo", demoLogin);
+// POST is what the site uses; GET is kept for pages loaded before the change.
+router.post("/logout", logoutUser);
 router.get("/logout", logoutUser);
+router.get("/session", protect, getSession);
 
 router.get('/verify-email/:token', verifyEmail);
 router.post('/resend-verification', resendVerificationEmail);

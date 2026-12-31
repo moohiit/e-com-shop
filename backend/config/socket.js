@@ -3,6 +3,16 @@ import jwt from "jsonwebtoken";
 import Conversation from "../models/Conversation.js";
 import User from "../models/User.js";
 
+/** The sign-in cookie ("jwt") from a raw Cookie header, or null. */
+const cookieToken = (header) => {
+  if (typeof header !== "string") return null;
+  for (const part of header.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === "jwt") return decodeURIComponent(rest.join("="));
+  }
+  return null;
+};
+
 export const setupSocket = (server, app) => {
   const io = new Server(server, {
     cors: {
@@ -17,9 +27,12 @@ export const setupSocket = (server, app) => {
   // Auth middleware for socket connections. Like the HTTP check (protect),
   // it looks the account up: a token outlives a deactivation.
   io.use(async (socket, next) => {
+    // The site signs in with its httpOnly cookie (sent with the handshake);
+    // other clients may pass a token instead.
     const token =
       socket.handshake.auth?.token ||
-      socket.handshake.headers?.authorization?.split(" ")[1];
+      socket.handshake.headers?.authorization?.split(" ")[1] ||
+      cookieToken(socket.handshake.headers?.cookie);
 
     if (!token) {
       return next(new Error("Authentication required"));

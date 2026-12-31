@@ -246,10 +246,8 @@ function OrderDetails() {
 
   const handleDownloadInvoice = async () => {
     try {
-      const token = localStorage.getItem("token");
-      const response = await fetch(`/api/orders/${id}/invoice`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      // The sign-in cookie goes with the request.
+      const response = await fetch(`/api/orders/${id}/invoice`, { credentials: "include" });
       if (!response.ok) throw new Error("Failed to download invoice");
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);

@@ -1,5 +1,6 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { logoutUser } from "../auth/authSlice";
+import { currentUserId } from "../auth/session";
 
 const defaultState = {
   items: [],
@@ -11,16 +12,8 @@ const defaultState = {
 
 // Cart key is scoped per user so switching accounts never leaks items.
 const cartKey = () => {
-  try {
-    const token = localStorage.getItem("token");
-    if (token) {
-      const payload = JSON.parse(atob(token.split(".")[1]));
-      if (payload?.id) return `cart_${payload.id}`;
-    }
-  } catch {
-    // A token that cannot be read means nobody is signed in.
-  }
-  return "cart_guest";
+  const id = currentUserId();
+  return id ? `cart_${id}` : "cart_guest";
 };
 
 const loadCartFromStorage = () => {

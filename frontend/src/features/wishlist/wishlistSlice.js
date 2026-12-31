@@ -1,18 +1,11 @@
 import { createSlice } from "@reduxjs/toolkit";
 import { logoutUser } from "../auth/authSlice";
+import { currentUserId } from "../auth/session";
 
 // Wishlist key is scoped per user — prevents item leaking between accounts
 const wishlistKey = () => {
-  try {
-    const token = localStorage.getItem("token");
-    if (token) {
-      const payload = JSON.parse(atob(token.split(".")[1]));
-      if (payload?.id) return `wishlist_${payload.id}`;
-    }
-  } catch {
-    // A token that cannot be read means nobody is signed in.
-  }
-  return "wishlist_guest";
+  const id = currentUserId();
+  return id ? `wishlist_${id}` : "wishlist_guest";
 };
 
 const loadWishlistFromStorage = () => {

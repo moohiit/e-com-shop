@@ -181,26 +181,39 @@ export const loginUser = async (req, res) => {
   return startSession(res, user);
 };
 
-/** Signs the user in: sets the cookie and sends the token and the profile. */
+/** What the browser keeps about the signed-in account (nothing secret). */
+const sessionProfile = (user) => ({
+  _id: user._id,
+  name: user.name,
+  email: user.email,
+  avatar: user.avatar,
+  isEmailVerified: user.isEmailVerified,
+  role: user.role,
+  ...(user.isDemo ? { isDemo: true } : {}),
+});
+
+/**
+ * Signs the user in: sets the httpOnly cookie the site uses from then on, and
+ * sends the profile. The token is in the body too, for API clients that send
+ * it as a Bearer header; the site itself does not keep it.
+ */
 const startSession = (res, user) => {
   const token = user.getSignedJwtToken();
   setTokenCookie(res, token);
-  const demo = user.isDemo ? { isDemo: true } : {};
   return res.json({
     success: true,
     message: "Login successful",
-    ...demo,
-    user: {
-      _id: user._id,
-      name: user.name,
-      email: user.email,
-      avatar: user.avatar,
-      isEmailVerified: user.isEmailVerified,
-      role: user.role,
-      ...demo,
-    },
-    token, // send token in response
+    ...(user.isDemo ? { isDemo: true } : {}),
+    user: sessionProfile(user),
+    token,
   });
+};
+
+// GET /api/auth/session: who the cookie belongs to. The site calls it on load
+// to confirm the profile it kept, and signs out locally on a 401.
+export const getSession = (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ success: true, user: sessionProfile(req.user) });
 };
 
 // POST /api/auth/demo  { role: "buyer" | "seller" | "admin" }

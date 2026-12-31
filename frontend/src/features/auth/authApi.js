@@ -42,15 +42,14 @@ const authApiSlice = apiSlice.injectEndpoints({
     logout: builder.mutation({
       query: () => ({
         url: "/auth/logout",
-        method: "GET",
+        method: "POST",
       }),
       invalidatesTags: ["User", "Cart"],
     }),
-    refresh: builder.mutation({
-      query: () => ({
-        url: "/auth/refresh",
-        method: "GET",
-      }),
+    // Who the sign-in cookie belongs to (checked when the site loads)
+    session: builder.query({
+      query: () => "/auth/session",
+      keepUnusedDataFor: 0,
     }),
     sendOtp: builder.mutation({
       query: (data) => ({
@@ -91,31 +90,6 @@ const authApiSlice = apiSlice.injectEndpoints({
       }),
       invalidatesTags: ["User"],
     }),
-    getProfile: builder.query({
-      query: () => "/auth/profile",
-      providesTags: ["User"],
-    }),
-    // Admin endpoints
-    getAllUsers: builder.query({
-      query: () => "/auth/users",
-      providesTags: ["User"],
-      transformResponse: (response) => response.users,
-    }),
-    updateUser: builder.mutation({
-      query: ({ id, userData }) => ({
-        url: `/auth/users/${id}`,
-        method: "PUT",
-        body: userData,
-      }),
-      invalidatesTags: ["User"],
-    }),
-    deleteUser: builder.mutation({
-      query: (id) => ({
-        url: `/auth/users/${id}`,
-        method: "DELETE",
-      }),
-      invalidatesTags: ["User"],
-    }),
     sendContactMessage: builder.mutation({
       query: (data) => ({
         url: "/auth/contact",
@@ -133,16 +107,11 @@ export const {
   useVerifyEmailMutation,
   useResendVerificationMutation,
   useLogoutMutation,
-  useRefreshMutation,
+  useSessionQuery,
   useSendOtpMutation,
   useVerifyOtpMutation,
   useResetPasswordMutation,
   useUpdateProfileMutation,
   useUpdateProfliePasswordMutation,
-  useGetProfileQuery,
-  // Admin hooks
-  useGetAllUsersQuery,
-  useUpdateUserMutation,
-  useDeleteUserMutation,
   useSendContactMessageMutation,
 } = authApiSlice;
