@@ -21,6 +21,16 @@ app.get('/healthz', (req, res) => {
   res.type('text/plain').send('ok');
 });
 
+// For search engines (robots.txt itself is a static file in frontend/public).
+import { buildSitemap } from './utils/sitemap.js';
+app.get('/sitemap.xml', async (req, res, next) => {
+  try {
+    res.type('application/xml').set('Cache-Control', 'public, max-age=3600').send(await buildSitemap());
+  } catch (error) {
+    next(error);
+  }
+});
+
 // The built frontend is served by this same app, so these headers decide what
 // its pages may load. Helmet's defaults allow only this site's own files,
 // which blocked every product image (Cloudinary) and the Razorpay checkout.

@@ -1,0 +1,20 @@
+# The storefront and the information pages may be indexed; accounts, panels,
+# checkout and the API may not.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /auth/
+Disallow: /admin/
+Disallow: /seller/
+Disallow: /cart
+Disallow: /checkout
+Disallow: /profile
+Disallow: /wishlist
+Disallow: /my-orders
+Disallow: /order/
+Disallow: /order-success
+Disallow: /addresses
+Disallow: /chat
+Disallow: /verify-
+
+Sitemap: https://shopease.mohitpatel.org/sitemap.xml
