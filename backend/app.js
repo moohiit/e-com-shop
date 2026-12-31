@@ -50,6 +50,12 @@ app.use(
         'connect-src': ["'self'", 'wss:', RAZORPAY],
       },
     },
+    // Card and netbanking payments open Razorpay's bank page in a popup and
+    // read the result back from it. Helmet's default, same-origin, cuts that
+    // link: the popup stays blank and Razorpay reports "Please use another
+    // method". allow-popups keeps this page isolated but leaves its popups
+    // connected.
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
   })
 );
 // Razorpay's webhook is checked against the exact bytes it signed, so it is

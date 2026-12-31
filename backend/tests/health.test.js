@@ -46,6 +46,14 @@ describe('health checks', () => {
     }
   });
 
+  // Razorpay shows card and netbanking bank pages in a popup it reads the
+  // result back from; same-origin cuts that link and every such payment fails.
+  it('leaves popups connected so Razorpay card and netbanking payments work', async () => {
+    const res = await request(app).get('/api/health');
+    expect(res.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
+    expect(res.headers['content-security-policy']).toContain('https://checkout.razorpay.com');
+  });
+
   it('answers unknown API paths in JSON', async () => {
     const res = await request(app).get('/api/no-such-thing');
     expect(res.status).toBe(404);
