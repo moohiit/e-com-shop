@@ -1,5 +1,7 @@
 # Pre-Production Audit Report
 
+> Kept as a record of the review done in April 2026. Later commits closed most of these items; the code is the current state.
+
 Generated: 2026-04-09
 Status: In progress — fixes being applied top-down (Critical → Low)
 

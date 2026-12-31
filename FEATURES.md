@@ -178,9 +178,9 @@
 
 | Category         | Count |
 |------------------|-------|
-| Completed        | 38 features |
-| Partially Done   | 2 (product variants stop at the product page; seller earnings have an API and no page) |
-| Not built        | Docker setup, frontend and end-to-end tests, admin pages for orders, returns and payments |
+| Completed        | 39 features, plus admin pages for orders, returns and payments |
+| Partially Done   | 1 (product variants stop at the product page) |
+| Not built        | Docker setup, frontend and end-to-end tests |
 
 ---
 

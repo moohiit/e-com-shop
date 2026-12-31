@@ -44,7 +44,10 @@ The pictures show the three demo accounts and the sample catalogue.
 - Three-step checkout: address, payment, review
 - Address book with a default address
 - Razorpay online payment and cash on delivery. Prices, tax, the delivery fee and the amount charged are all worked out on the server
+- A paid order is never lost: if saving the order fails after paying, the payment is refunded straight away, and with the Razorpay webhook set up, a buyer who closes the tab right after paying still gets the order (or a refund and an email) a couple of minutes later
+- PDF invoice with the rupee sign (Inter font, bundled)
 - Order history with a status per item, cancelling single items, and a PDF invoice
+- Shipping details: when a seller marks an item shipped they can add the courier and tracking number, which the buyer sees on the order and in the shipped email
 - Emails for order confirmation, shipping, delivery and cancellation
 
 ### Returns and refunds
@@ -57,23 +60,25 @@ The pictures show the three demo accounts and the sample catalogue.
 - Dashboard with revenue chart, order status breakdown, top products and low-stock alerts
 - Product management, stock updates in bulk, CSV product upload
 - Order handling per item (processing, shipped, delivered, cancelled) and return requests
+- Earnings page: delivered sales less refunds, what is still on the way, the last six months and the latest sales
 
 ### Admins
 - Dashboard with totals for today, this month, this year and all time, revenue and sign-up charts
 - Users, products, categories and seller applications
+- Orders (search by order number, filter by item status and payment), returns across all sellers, and payments with totals and a list of payments that need a look (a refund Razorpay refused, or a paid checkout with no order)
+- The seller and admin screens work on a phone: tables become cards below tablet width
 
 ### Chat
 - Buyer–seller chat over Socket.IO with unread counts and typing indicators
 
 ### Accounts and security
 - Email verification on sign-up, password reset with an emailed one-time code (stored hashed)
-- JWT sessions in an httpOnly cookie, bcrypt password hashing
+- JWT sessions in an httpOnly, SameSite=Strict cookie only: the browser keeps the profile, never the token, so a script on the page cannot take the session
 - Roles: shopper, seller, admin. Sign-up can never create an admin
 - Helmet security headers with a Content-Security-Policy, rate limits on login, sign-up, password reset, uploads, the contact form and demo logins
 
 ### Not built (yet)
 - Product variants (size, colour) exist in the data model only: no form creates them and the product page does not offer them.
-- The admin panel has no pages for orders, returns or payments, and sellers have no earnings page. The API endpoints exist; no screen uses them.
 - No coupon codes, no notifications other than email, no Docker setup.
 
 ## Tech stack
@@ -81,10 +86,10 @@ The pictures show the three demo accounts and the sample catalogue.
 | Layer | Technologies |
 |---|---|
 | Frontend | React 19.1, Vite 6.4, Redux Toolkit 2.8 with RTK Query, React Router 7, Tailwind CSS 4.1, Framer Motion 15, React Three Fiber 9 and three.js, Lucide icons, Recharts 3.8, React Hook Form 7, Socket.IO client 4.8 |
-| Backend | Node.js 20, Express 5.1, Mongoose 8, Socket.IO 4.8, Multer 2 with Cloudinary, pdfkit 0.18 |
+| Backend | Node.js 22, Express 5.1, Mongoose 9, Socket.IO 4.8, Multer 2 streaming to Cloudinary (SDK 2), pdfkit 0.18 |
 | Database | MongoDB (Atlas in production) |
 | Payments | Razorpay SDK 2.9 (orders and refunds), test mode |
-| Email | Resend HTTPS API in production, SMTP through Nodemailer 7 in development |
+| Email | Resend HTTPS API in production, SMTP through Nodemailer 11 in development |
 | Security | Helmet 8, express-rate-limit 8, JSON Web Tokens, bcrypt 6 |
 | Tests and CI | Vitest 4, Supertest 7, mongodb-memory-server 12, ESLint 9, GitHub Actions |
 | Hosting | One Render web service serves the API and the built frontend, behind Cloudflare |
@@ -120,7 +125,7 @@ e-com-shop/
 ## Getting started
 
 ### Prerequisites
-- Node.js 20 or newer
+- Node.js 20.19 or newer (22 is what CI and Render use)
 - A MongoDB database (local or Atlas)
 - A Cloudinary account for images
 - A Razorpay account with test keys
@@ -148,6 +153,7 @@ Copy `.env.example` to `.env` in the project root and fill it in.
 | `JWT_SECRET` | yes | Long random string that signs sessions |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | yes | Cloudinary credentials for image uploads |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | yes | Razorpay keys. Use test keys (`rzp_test_...`) |
+| `RAZORPAY_WEBHOOK_SECRET` | no | Secret of the Razorpay webhook (see "Deploying on Render"). Without it `/api/payments/razorpay-webhook` answers 503 |
 | `MAIL_FROM` | yes | Sender of every email, for example `ShopEase <support@yourdomain.com>` |
 | `CONTACT_EMAIL` | yes | Where contact-form messages are delivered |
 | `RESEND_API_KEY` | hosted | When set, email is sent through Resend's HTTPS API. `MAIL_FROM` must then be on a domain verified in Resend |
@@ -192,6 +198,8 @@ GitHub Actions runs the tests, the frontend lint and the frontend build on every
 - Build command `npm run build`, start command `npm start`.
 - Set the variables from the tables above. Free Render services cannot use SMTP ports, so set `RESEND_API_KEY`.
 - `GET /healthz` answers `ok` without touching the database (use it for keep-alive pings). `GET /api/health` answers 503 when MongoDB is not reachable (use it for an uptime monitor).
+- Razorpay webhook (recommended): in the Razorpay dashboard add a webhook to `https://<your site>/api/payments/razorpay-webhook` with the events `payment.captured` and `order.paid`, choose a secret, and set the same secret as `RAZORPAY_WEBHOOK_SECRET`. Payments the browser never reported are then settled within about five minutes of the server being awake.
+- `/robots.txt` keeps accounts, panels and checkout out of search engines; `/sitemap.xml` lists the public pages and every product on sale.
 
 ## API overview
 
