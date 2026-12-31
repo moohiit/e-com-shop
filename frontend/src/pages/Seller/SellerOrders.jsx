@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useGetSellerOrdersQuery } from "../../features/order/sellerOrderApi";
 import { shortOrderId } from "../../utils/orderId";
+import { formatINR } from "../../utils/money";
 
 const STATUS_FILTERS = [
   "All",
@@ -399,7 +400,7 @@ function SellerOrders() {
                         </p>
                       )}
                       <div className="mt-2 flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                        <span>₹{Number(firstItem?.price || 0).toFixed(2)}</span>
+                        <span>{formatINR(Number(firstItem?.price || 0))}</span>
                         <span>×</span>
                         <span>{firstItem?.quantity || 0}</span>
                       </div>
@@ -475,7 +476,7 @@ function SellerOrders() {
                           Total
                         </span>
                         <span className="text-lg font-bold text-gray-900 dark:text-white">
-                          ₹{Number(order.totalPrice || 0).toFixed(2)}
+                          {formatINR(Number(order.totalPrice || 0))}
                         </span>
                       </div>
                     </div>

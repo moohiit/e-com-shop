@@ -26,6 +26,7 @@ import {
 import { format } from "date-fns";
 import { toast } from "react-hot-toast";
 import { shortOrderId } from "../../utils/orderId";
+import { formatINR } from "../../utils/money";
 
 const statusColors = {
   Pending: "warning",
@@ -121,7 +122,7 @@ function SellerReturns() {
                       Customer: {ret.user?.name} ({ret.user?.email})
                     </Typography>
                     <Typography variant="body2">
-                      Qty: {ret.quantity} | Refund: ₹{ret.refundAmount.toFixed(2)}
+                      Qty: {ret.quantity} | Refund: {formatINR(ret.refundAmount)}
                     </Typography>
                     <Typography variant="body2" sx={{ mt: 1 }}>
                       <strong>Reason:</strong> {ret.reason}

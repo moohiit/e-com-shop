@@ -1,6 +1,7 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { CheckCircle } from "lucide-react";
+import { formatINR } from "../../utils/money";
 
 const OrderSuccess = () => {
   const location = useLocation();
@@ -28,7 +29,7 @@ const OrderSuccess = () => {
         </p>
         <div className="space-y-2 text-left">
           <p><strong>Order ID:</strong> {orderId}</p>
-          <p><strong>Total Amount:</strong> ₹{totalPrice}</p>
+          <p><strong>Total Amount:</strong> {formatINR(totalPrice)}</p>
         </div>
 
         <div className="flex justify-center space-x-4 mt-6">

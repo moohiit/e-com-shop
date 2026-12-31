@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Rating from "../common/Rating";
 import { PLACEHOLDER_IMAGE } from "../../utils/images";
+import { formatINR } from "../../utils/money";
 
 function RecentlyViewed() {
   const [items, setItems] = useState([]);
@@ -36,7 +37,7 @@ function RecentlyViewed() {
               <h3 className="text-xs font-medium truncate">{product.name}</h3>
               <div className="flex items-center gap-1 mt-1">
                 <span className="font-bold text-sm">
-                  ₹{(product.finalPrice || product.basePrice)?.toFixed(2)}
+                  {formatINR((product.finalPrice || product.basePrice))}
                 </span>
                 {product.discountPercentage > 0 && (
                   <span className="text-xs text-red-500">

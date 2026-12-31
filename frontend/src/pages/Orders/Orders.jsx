@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useGetMyOrdersQuery } from "../../features/order/orderApi";
 import { shortOrderId } from "../../utils/orderId";
+import { formatINR } from "../../utils/money";
 
 const STATUS_FILTERS = [
   "All",
@@ -456,7 +457,7 @@ function Orders() {
                         Total
                       </p>
                       <p className="text-xl font-bold text-gray-900 dark:text-white">
-                        ₹{Number(order.totalPrice || 0).toFixed(2)}
+                        {formatINR(Number(order.totalPrice || 0))}
                       </p>
                     </div>
                   </div>

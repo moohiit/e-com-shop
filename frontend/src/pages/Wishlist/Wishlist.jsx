@@ -14,6 +14,7 @@ import { toast } from "react-hot-toast";
 import { Link } from "react-router-dom";
 import { Loader2, Heart } from "lucide-react";
 import { PLACEHOLDER_IMAGE } from "../../utils/images";
+import { formatINR } from "../../utils/money";
 
 function Wishlist() {
   const dispatch = useDispatch();
@@ -146,10 +147,10 @@ function Wishlist() {
                   {item.discountPercentage > 0 ? (
                     <div className="flex gap-2 items-center">
                       <span className="text-lg font-bold text-red-500">
-                        ₹{finalPrice.toFixed(2)}
+                        {formatINR(finalPrice)}
                       </span>
                       <span className="text-sm text-gray-500 line-through">
-                        ₹{item.basePrice.toFixed(2)}
+                        {formatINR(item.basePrice)}
                       </span>
                       <span className="text-xs bg-red-100 text-red-800 px-1.5 py-0.5 rounded">
                         {Math.round(item.discountPercentage)}% OFF
@@ -157,7 +158,7 @@ function Wishlist() {
                     </div>
                   ) : (
                     <span className="text-lg font-bold">
-                      ₹{finalPrice.toFixed(2)}
+                      {formatINR(finalPrice)}
                     </span>
                   )}
                 </div>

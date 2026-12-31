@@ -2,7 +2,25 @@ import PDFDocument from "pdfkit";
 import Order from "../models/Order.js";
 import { isDemoUserId, refuseDemo } from "../demo/guard.js";
 
-const formatCurrency = (amount) => `₹${Number(amount).toFixed(2)}`;
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { serverError } from "../utils/http.js";
+
+// pdfkit's built-in Helvetica has no rupee sign, so the invoice uses Inter
+// (SIL Open Font License, see backend/assets/fonts/OFL.txt). If the files are
+// missing it falls back to Helvetica and writes "Rs." instead.
+const FONT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "assets", "fonts");
+const FONTS = {
+  regular: path.join(FONT_DIR, "Inter-Regular.ttf"),
+  bold: path.join(FONT_DIR, "Inter-Bold.ttf"),
+};
+const hasOwnFonts = fs.existsSync(FONTS.regular) && fs.existsSync(FONTS.bold);
+const REGULAR = hasOwnFonts ? "Body" : "Helvetica";
+const BOLD = hasOwnFonts ? "Body-Bold" : "Helvetica-Bold";
+
+const amountFormat = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatCurrency = (amount) => `${hasOwnFonts ? "₹" : "Rs. "}${amountFormat.format(Number(amount) || 0)}`;
 
 export const generateInvoice = async (req, res) => {
   try {
@@ -38,6 +56,10 @@ export const generateInvoice = async (req, res) => {
     }
 
     const doc = new PDFDocument({ size: "A4", margin: 50 });
+    if (hasOwnFonts) {
+      doc.registerFont("Body", FONTS.regular);
+      doc.registerFont("Body-Bold", FONTS.bold);
+    }
 
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
@@ -48,8 +70,8 @@ export const generateInvoice = async (req, res) => {
     doc.pipe(res);
 
     // --- Header ---
-    doc.fontSize(24).font("Helvetica-Bold").text("ShopEase", { align: "center" });
-    doc.fontSize(10).font("Helvetica").text("Tax Invoice / Receipt", { align: "center" });
+    doc.fontSize(24).font(BOLD).text("ShopEase", { align: "center" });
+    doc.fontSize(10).font(REGULAR).text("Tax Invoice / Receipt", { align: "center" });
     doc.moveDown(0.5);
 
     // Divider
@@ -58,16 +80,16 @@ export const generateInvoice = async (req, res) => {
 
     // --- Order Info ---
     const topY = doc.y;
-    doc.fontSize(10).font("Helvetica-Bold").text("Invoice Details", 50, topY);
-    doc.font("Helvetica").fontSize(9);
+    doc.fontSize(10).font(BOLD).text("Invoice Details", 50, topY);
+    doc.font(REGULAR).fontSize(9);
     doc.text(`Order ID: ${order._id}`, 50, doc.y + 4);
     doc.text(`Date: ${new Date(order.createdAt).toLocaleDateString("en-IN", { year: "numeric", month: "long", day: "numeric" })}`);
     doc.text(`Payment: ${order.paymentMethod}`);
     doc.text(`Status: ${order.isPaid ? "Paid" : "Pending"}`);
 
     // --- Billing / Shipping ---
-    doc.font("Helvetica-Bold").fontSize(10).text("Ship To", 320, topY);
-    doc.font("Helvetica").fontSize(9);
+    doc.font(BOLD).fontSize(10).text("Ship To", 320, topY);
+    doc.font(REGULAR).fontSize(9);
     const addr = order.shippingAddress;
     if (addr) {
       doc.text(addr.fullName, 320, doc.y + 4, { width: 225 });
@@ -78,26 +100,28 @@ export const generateInvoice = async (req, res) => {
 
     // Customer info
     doc.moveDown(1.5);
-    doc.font("Helvetica-Bold").fontSize(10).text("Customer", 50);
-    doc.font("Helvetica").fontSize(9);
+    doc.font(BOLD).fontSize(10).text("Customer", 50);
+    doc.font(REGULAR).fontSize(9);
     doc.text(`${order.user.name} (${order.user.email})`);
 
     doc.moveDown(1);
 
     // --- Items Table ---
     const tableTop = doc.y;
-    const col = { name: 50, qty: 300, price: 360, tax: 430, total: 490 };
+    // Amount columns are wide enough for ₹1,00,000.00 and right-aligned.
+    const col = { name: 50, qty: 268, price: 308, tax: 393, total: 468 };
+    const AMOUNT = { width: 68, align: "right" };
 
     // Table header
     doc.rect(50, tableTop, 495, 20).fill("#2563eb");
-    doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(9);
-    doc.text("Product", col.name + 5, tableTop + 5, { width: 240 });
-    doc.text("Qty", col.qty + 5, tableTop + 5, { width: 50 });
-    doc.text("Price", col.price + 5, tableTop + 5, { width: 60 });
-    doc.text("Tax", col.tax + 5, tableTop + 5, { width: 55 });
-    doc.text("Total", col.total + 5, tableTop + 5, { width: 50 });
+    doc.fillColor("#ffffff").font(BOLD).fontSize(9);
+    doc.text("Product", col.name + 5, tableTop + 5, { width: 210 });
+    doc.text("Qty", col.qty + 5, tableTop + 5, { width: 35 });
+    doc.text("Price", col.price + 5, tableTop + 5, AMOUNT);
+    doc.text("Tax", col.tax + 5, tableTop + 5, AMOUNT);
+    doc.text("Total", col.total + 5, tableTop + 5, AMOUNT);
 
-    doc.fillColor("#333333").font("Helvetica").fontSize(9);
+    doc.fillColor("#333333").font(REGULAR).fontSize(9);
     let rowY = tableTop + 24;
 
     for (const item of order.orderItems) {
@@ -113,11 +137,11 @@ export const generateInvoice = async (req, res) => {
       const itemName = item.name || "Unknown";
       const cancelled = item.isCancelled ? " [Cancelled]" : "";
 
-      doc.text(itemName + cancelled, col.name + 5, rowY, { width: 240 });
-      doc.text(String(item.quantity), col.qty + 5, rowY, { width: 50 });
-      doc.text(formatCurrency(item.basePrice), col.price + 5, rowY, { width: 60 });
-      doc.text(formatCurrency(item.taxAmount * item.quantity), col.tax + 5, rowY, { width: 55 });
-      doc.text(formatCurrency(item.price * item.quantity), col.total + 5, rowY, { width: 50 });
+      doc.text(itemName + cancelled, col.name + 5, rowY, { width: 210, height: 14, ellipsis: true });
+      doc.text(String(item.quantity), col.qty + 5, rowY, { width: 35 });
+      doc.text(formatCurrency(item.basePrice), col.price + 5, rowY, AMOUNT);
+      doc.text(formatCurrency(item.taxAmount * item.quantity), col.tax + 5, rowY, AMOUNT);
+      doc.text(formatCurrency(item.price * item.quantity), col.total + 5, rowY, AMOUNT);
 
       rowY += 20;
     }
@@ -127,8 +151,8 @@ export const generateInvoice = async (req, res) => {
     doc.moveTo(50, rowY).lineTo(545, rowY).stroke("#e2e8f0");
     rowY += 10;
 
-    const summaryX = 380;
-    const valX = 490;
+    const summaryX = 360;
+    const valX = 445;
 
     const summaryLines = [
       ["Items Price", formatCurrency(order.itemsPrice)],
@@ -141,23 +165,23 @@ export const generateInvoice = async (req, res) => {
     summaryLines.push(["Tax", formatCurrency(order.taxPrice)]);
     summaryLines.push(["Shipping", order.shippingPrice === 0 ? "Free" : formatCurrency(order.shippingPrice)]);
 
-    doc.font("Helvetica").fontSize(9);
+    doc.font(REGULAR).fontSize(9);
     for (const [label, value] of summaryLines) {
       doc.text(label, summaryX, rowY);
-      doc.text(value, valX, rowY, { width: 55, align: "right" });
+      doc.text(value, valX, rowY, { width: 100, align: "right" });
       rowY += 16;
     }
 
     // Total
     doc.moveTo(summaryX, rowY).lineTo(545, rowY).stroke("#2563eb");
     rowY += 6;
-    doc.font("Helvetica-Bold").fontSize(12);
+    doc.font(BOLD).fontSize(12);
     doc.text("Total", summaryX, rowY);
-    doc.text(formatCurrency(order.totalPrice), valX, rowY, { width: 55, align: "right" });
+    doc.text(formatCurrency(order.totalPrice), valX, rowY, { width: 100, align: "right" });
 
     // --- Footer ---
     doc.moveDown(3);
-    doc.font("Helvetica").fontSize(8).fillColor("#94a3b8");
+    doc.font(REGULAR).fontSize(8).fillColor("#94a3b8");
     doc.text("This is a computer-generated invoice and does not require a signature.", 50, doc.y, {
       align: "center",
       width: 495,
@@ -167,6 +191,6 @@ export const generateInvoice = async (req, res) => {
     doc.end();
   } catch (error) {
     console.error("Invoice generation error:", error);
-    res.status(500).json({ success: false, message: error.message || "Failed to generate invoice" });
+    serverError(res, error, "Failed to generate invoice");
   }
 };

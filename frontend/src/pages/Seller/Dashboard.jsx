@@ -6,6 +6,7 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend,
 } from "recharts";
+import { formatINR } from "../../utils/money";
 
 const COLORS = ["#3b82f6", "#f59e0b", "#10b981", "#ef4444"];
 
@@ -34,8 +35,8 @@ function Dashboard() {
 
   const statCards = [
     { label: "Total Orders", value: d.totalOrders, icon: ShoppingCart, color: "bg-blue-500" },
-    { label: "Total Revenue", value: `₹${d.totalRevenue.toFixed(2)}`, icon: IndianRupee, color: "bg-green-500" },
-    { label: "Paid Revenue", value: `₹${d.paidRevenue.toFixed(2)}`, icon: TrendingUp, color: "bg-emerald-500" },
+    { label: "Total Revenue", value: formatINR(d.totalRevenue), icon: IndianRupee, color: "bg-green-500" },
+    { label: "Paid Revenue", value: formatINR(d.paidRevenue), icon: TrendingUp, color: "bg-emerald-500" },
     { label: "Products", value: d.totalProducts, icon: Package, color: "bg-purple-500" },
   ];
 
@@ -89,7 +90,7 @@ function Dashboard() {
                 <YAxis />
                 <Tooltip
                   formatter={(value, name) =>
-                    name === "revenue" ? [`₹${value}`, "Revenue"] : [value, "Orders"]
+                    name === "revenue" ? [formatINR(value), "Revenue"] : [value, "Orders"]
                   }
                 />
                 <Bar dataKey="revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} />
@@ -192,7 +193,7 @@ function Dashboard() {
                     <td className="py-3 text-sm">{i + 1}</td>
                     <td className="py-3">{p.name}</td>
                     <td className="py-3 text-right">{p.totalSold}</td>
-                    <td className="py-3 text-right">₹{p.totalRevenue.toFixed(2)}</td>
+                    <td className="py-3 text-right">{formatINR(p.totalRevenue)}</td>
                   </tr>
                 ))}
               </tbody>

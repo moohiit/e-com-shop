@@ -37,6 +37,7 @@ import ReviewList from "../../components/reviews/ReviewList";
 import ProductCard from "../../components/products/ProductCard";
 import { FREE_SHIPPING_THRESHOLD } from "../../utils/pricing";
 import toast from "react-hot-toast";
+import { formatINR } from "../../utils/money";
 
 // Recently viewed helper
 const addToRecentlyViewed = (product) => {
@@ -336,12 +337,12 @@ function ProductDetail() {
               <div className="mt-5 pt-5 border-t border-gray-100 dark:border-gray-800">
                 <div className="flex items-baseline gap-3 flex-wrap">
                   <span className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
-                    ₹{finalPrice.toFixed(2)}
+                    {formatINR(finalPrice)}
                   </span>
                   {discountPercentage > 0 && basePrice > finalPrice && (
                     <>
                       <span className="text-lg line-through text-gray-400 dark:text-gray-500">
-                        ₹{basePrice.toFixed(2)}
+                        {formatINR(basePrice)}
                       </span>
                       <span className="bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 text-sm font-bold px-2 py-0.5 rounded">
                         {discountPercentage}% OFF
@@ -351,7 +352,7 @@ function ProductDetail() {
                 </div>
                 {youSave > 0 && (
                   <p className="text-sm text-green-600 dark:text-green-400 font-medium mt-1">
-                    You save ₹{youSave.toFixed(2)}
+                    You save {formatINR(youSave)}
                   </p>
                 )}
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">

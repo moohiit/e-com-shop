@@ -5,6 +5,7 @@ import {
   BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend,
 } from "recharts";
+import { formatINR, formatINRWhole } from "../../utils/money";
 
 export default function AdminDashboard() {
   const [filter, setFilter] = useState("all");
@@ -35,7 +36,7 @@ export default function AdminDashboard() {
     { title: "Products", value: currentData.products || 0, icon: Package, color: "bg-green-500" },
     { title: "Categories", value: currentData.categories || 0, icon: FolderTree, color: "bg-yellow-500" },
     { title: "Orders", value: currentData.orders || 0, icon: ShoppingCart, color: "bg-purple-500" },
-    { title: "Revenue", value: `₹${(currentData.revenue || 0).toLocaleString()}`, icon: IndianRupee, color: "bg-pink-500" },
+    { title: "Revenue", value: formatINRWhole(currentData.revenue), icon: IndianRupee, color: "bg-pink-500" },
   ];
 
   const filterLabels = {
@@ -115,7 +116,7 @@ export default function AdminDashboard() {
                 <Tooltip
                   formatter={(value, name) =>
                     name === "revenue"
-                      ? [`₹${value.toLocaleString()}`, "Revenue"]
+                      ? [formatINR(value), "Revenue"]
                       : [value, "Orders"]
                   }
                 />
@@ -182,7 +183,7 @@ export default function AdminDashboard() {
                     <td className="py-3 text-sm">{i + 1}</td>
                     <td className="py-3">{p.name}</td>
                     <td className="py-3 text-right">{p.totalSold}</td>
-                    <td className="py-3 text-right">₹{p.totalRevenue.toLocaleString()}</td>
+                    <td className="py-3 text-right">{formatINR(p.totalRevenue)}</td>
                   </tr>
                 ))}
               </tbody>

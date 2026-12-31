@@ -39,6 +39,7 @@ import {
   Package,
 } from "lucide-react";
 import { PLACEHOLDER_IMAGE } from "../../utils/images";
+import { formatINR, formatINRWhole } from "../../utils/money";
 
 function Cart() {
   const { user } = useSelector((state) => state.auth);
@@ -181,7 +182,7 @@ function Cart() {
               <p className="text-sm text-gray-700 dark:text-gray-300">
                 Add{" "}
                 <span className="font-bold text-blue-600 dark:text-blue-400">
-                  ₹{amountUntilFreeShipping.toFixed(0)}
+                  {formatINRWhole(amountUntilFreeShipping)}
                 </span>{" "}
                 more for <strong>free delivery!</strong>
               </p>
@@ -242,19 +243,19 @@ function Cart() {
 
                         {/* Line total — desktop */}
                         <p className="hidden sm:block text-lg font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                          ₹{itemTotal.toFixed(2)}
+                          {formatINR(itemTotal)}
                         </p>
                       </div>
 
                       {/* Price per unit */}
                       <div className="flex items-baseline gap-2 mt-1 flex-wrap">
                         <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">
-                          ₹{unitFinal.toFixed(2)}
+                          {formatINR(unitFinal)}
                         </span>
                         {hasDiscount && (
                           <>
                             <span className="text-xs text-gray-400 line-through">
-                              ₹{(item.basePrice || 0).toFixed(2)}
+                              {formatINR((item.basePrice || 0))}
                             </span>
                             <span className="text-xs font-semibold text-green-600 dark:text-green-400">
                               {Math.round(item.discountPercentage)}% off
@@ -330,7 +331,7 @@ function Cart() {
 
                         {/* Line total — mobile */}
                         <p className="sm:hidden text-base font-bold text-gray-900 dark:text-white">
-                          ₹{itemTotal.toFixed(2)}
+                          {formatINR(itemTotal)}
                         </p>
                       </div>
                     </div>
@@ -352,7 +353,7 @@ function Cart() {
                   <span className="text-gray-600 dark:text-gray-400">
                     Subtotal ({totalQuantity} items)
                   </span>
-                  <span className="font-medium">₹{itemsPrice.toFixed(2)}</span>
+                  <span className="font-medium">{formatINR(itemsPrice)}</span>
                 </div>
                 {totalDiscount > 0 && (
                   <div className="flex justify-between text-green-600 dark:text-green-400">
@@ -360,13 +361,13 @@ function Cart() {
                       <Tag size={13} /> Discount
                     </span>
                     <span className="font-medium">
-                      −₹{totalDiscount.toFixed(2)}
+                      −{formatINR(totalDiscount)}
                     </span>
                   </div>
                 )}
                 <div className="flex justify-between">
                   <span className="text-gray-600 dark:text-gray-400">Tax</span>
-                  <span className="font-medium">₹{taxPrice.toFixed(2)}</span>
+                  <span className="font-medium">{formatINR(taxPrice)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-600 dark:text-gray-400">
@@ -381,7 +382,7 @@ function Cart() {
                   >
                     {shippingPrice === 0
                       ? "FREE"
-                      : `₹${shippingPrice.toFixed(2)}`}
+                      : formatINR(shippingPrice)}
                   </span>
                 </div>
               </div>
@@ -389,11 +390,11 @@ function Cart() {
               <div className="border-t border-gray-100 dark:border-gray-800 pt-4">
                 <div className="flex justify-between text-lg font-bold text-gray-900 dark:text-white">
                   <span>Total</span>
-                  <span>₹{totalPrice.toFixed(2)}</span>
+                  <span>{formatINR(totalPrice)}</span>
                 </div>
                 {totalDiscount > 0 && (
                   <p className="text-xs text-green-600 dark:text-green-400 text-right mt-1">
-                    You're saving ₹{totalDiscount.toFixed(2)} on this order!
+                    You're saving {formatINR(totalDiscount)} on this order!
                   </p>
                 )}
               </div>

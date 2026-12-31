@@ -12,6 +12,7 @@ import {
 import { toast } from "react-hot-toast";
 import { FREE_SHIPPING_THRESHOLD } from "../../utils/pricing";
 import { PLACEHOLDER_IMAGE } from "../../utils/images";
+import { formatINR, formatINRWhole } from "../../utils/money";
 
 const ProductCard = ({ product }) => {
   const dispatch = useDispatch();
@@ -169,15 +170,15 @@ const ProductCard = ({ product }) => {
         {/* Price */}
         <div className="mt-3 flex items-baseline gap-2 flex-wrap">
           <span className="text-xl font-bold text-gray-900 dark:text-white">
-            ₹{finalPrice.toFixed(2)}
+            {formatINR(finalPrice)}
           </span>
           {discountPct > 0 && basePrice > finalPrice && (
             <>
               <span className="text-sm text-gray-400 dark:text-gray-500 line-through">
-                ₹{basePrice.toFixed(2)}
+                {formatINR(basePrice)}
               </span>
               <span className="text-xs font-semibold text-green-600 dark:text-green-400">
-                Save ₹{youSave.toFixed(0)}
+                Save {formatINRWhole(youSave)}
               </span>
             </>
           )}
