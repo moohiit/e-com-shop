@@ -8,6 +8,7 @@ import { Loader2, Save, AlertTriangle, Package } from "lucide-react";
 import { toast } from "react-hot-toast";
 import { useIsDemo, DEMO_HINT } from "../../features/demo/demo";
 import DemoNote from "../../components/common/DemoNote";
+import { formatINR } from "../../utils/money";
 
 function InventoryManagement() {
   const [tab, setTab] = useState("low-stock"); // "low-stock" | "all"
@@ -109,7 +110,9 @@ function InventoryManagement() {
             : "No products found."}
         </div>
       ) : (
-        <div className="overflow-x-auto bg-white dark:bg-gray-800 rounded-xl shadow">
+        <>
+        {/* Wide screens: the table */}
+        <div className="hidden md:block overflow-x-auto bg-white dark:bg-gray-800 rounded-xl shadow">
           <table className="w-full text-left">
             <thead className="bg-gray-50 dark:bg-gray-700">
               <tr>
@@ -148,7 +151,7 @@ function InventoryManagement() {
                       </div>
                     </td>
                     <td className="p-3 text-gray-500">{product.brand || "-"}</td>
-                    <td className="p-3 text-right">₹{product.basePrice}</td>
+                    <td className="p-3 text-right">{formatINR(product.basePrice)}</td>
                     <td className="p-3 text-right font-semibold">
                       <span
                         className={
@@ -200,6 +203,67 @@ function InventoryManagement() {
             </tbody>
           </table>
         </div>
+
+        {/* Phones: one card per product, with the same stock field */}
+        <div className="md:hidden space-y-3">
+          {products.map((product) => {
+            const isEdited = stockEdits[product._id] !== undefined;
+            const low = product.stock <= (product.lowStockThreshold || 5);
+            return (
+              <div
+                key={product._id}
+                className={`rounded-xl border p-3 text-sm ${
+                  product.stock === 0
+                    ? "bg-red-50 border-red-200 dark:bg-red-900/10 dark:border-red-900/50"
+                    : low
+                    ? "bg-yellow-50 border-yellow-200 dark:bg-yellow-900/10 dark:border-yellow-900/50"
+                    : "bg-white border-gray-200 dark:bg-gray-800 dark:border-gray-700"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  {product.images?.[0]?.imageUrl && (
+                    <img src={product.images[0].imageUrl} alt="" className="w-12 h-12 rounded object-cover shrink-0" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium line-clamp-2">{product.name}</p>
+                    <p className="text-xs text-gray-500">
+                      {[product.brand, formatINR(product.basePrice)].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <p>
+                    Now{" "}
+                    <span
+                      className={`font-semibold ${
+                        product.stock === 0 ? "text-red-600" : low ? "text-yellow-600" : "text-green-600"
+                      }`}
+                    >
+                      {product.stock}
+                    </span>
+                  </p>
+                  <label className="flex items-center gap-2">
+                    <span className="text-xs text-gray-500">New stock</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      placeholder={product.stock}
+                      value={stockEdits[product._id] ?? ""}
+                      disabled={locked(product)}
+                      title={locked(product) ? DEMO_HINT : undefined}
+                      onChange={(e) => handleStockChange(product._id, e.target.value)}
+                      className={`w-24 text-right px-2 py-1.5 border rounded dark:bg-gray-700 dark:border-gray-600 disabled:opacity-50 disabled:cursor-not-allowed ${
+                        isEdited ? "border-blue-500 ring-1 ring-blue-500" : ""
+                      }`}
+                    />
+                  </label>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        </>
       )}
 
       {/* Pagination for "all" tab */}

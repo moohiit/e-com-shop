@@ -16,10 +16,11 @@ export const sellerOrderApiSlice = apiSlice.injectEndpoints({
 
     // ✅ MUTATION: Update seller order item status
     updateSellerOrderItemStatus: builder.mutation({
-      query: ({ id, productId, status }) => ({
+      // carrier and trackingNumber are optional, used with "Shipped"
+      query: ({ id, productId, status, carrier, trackingNumber }) => ({
         url: `/seller-orders/${id}/item-status`,
         method: "PUT",
-        body: { productId, status },
+        body: { productId, status, carrier, trackingNumber },
       }),
       invalidatesTags: (result, error, { id }) => [
         { type: "SellerOrder", id },
@@ -32,6 +33,12 @@ export const sellerOrderApiSlice = apiSlice.injectEndpoints({
     getSellerDashboard: builder.query({
       query: () => "/seller-orders/dashboard",
       providesTags: ["SellerOrder"],
+    }),
+
+    // Earnings worked out from delivered lines, less refunds
+    getSellerEarnings: builder.query({
+      query: () => "/seller-orders/earnings",
+      providesTags: ["SellerOrder", "Return"],
     }),
 
     // ✅ MUTATION: Cancel a seller order item
@@ -54,6 +61,7 @@ export const {
   useGetSellerOrdersQuery,
   useGetSellerOrderByIdQuery,
   useGetSellerDashboardQuery,
+  useGetSellerEarningsQuery,
   useUpdateSellerOrderItemStatusMutation,
   useCancelSellerOrderItemMutation,
 } = sellerOrderApiSlice;

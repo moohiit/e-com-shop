@@ -29,6 +29,7 @@ import {
   useCancelSellerOrderItemMutation,
 } from "../../features/order/sellerOrderApi";
 import { shortOrderId } from "../../utils/orderId";
+import { formatINR } from "../../utils/money";
 
 const statusStyles = {
   Processing:
@@ -162,6 +163,10 @@ function SellerOrderDetails() {
     useCancelSellerOrderItemMutation();
 
   const [itemStatuses, setItemStatuses] = useState({});
+
+  // Courier and tracking number typed in while choosing "Shipped"
+
+  const [shipInfo, setShipInfo] = useState({});
   const [cancelReason, setCancelReason] = useState("");
   const [selectedItem, setSelectedItem] = useState(null);
   const [updatingItemId, setUpdatingItemId] = useState(null);
@@ -200,10 +205,15 @@ function SellerOrderDetails() {
   const handleStatusUpdate = async (item) => {
     try {
       setUpdatingItemId(item._id);
+      const status = itemStatuses[item._id];
+      const ship = shipInfo[item._id] || {};
       await updateItemStatus({
         id: order._id,
         productId: item.product?._id || item.product,
-        status: itemStatuses[item._id],
+        status,
+        ...(status === "Shipped"
+          ? { carrier: ship.carrier?.trim() || undefined, trackingNumber: ship.trackingNumber?.trim() || undefined }
+          : {}),
       }).unwrap();
       toast.success("Item status updated");
       refetch();
@@ -332,7 +342,7 @@ function SellerOrderDetails() {
               {overallStatus}
             </span>
             <p className="text-2xl md:text-3xl font-bold">
-              ₹{Number(order.totalPrice || 0).toFixed(2)}
+              {formatINR(Number(order.totalPrice || 0))}
             </p>
           </div>
         </div>
@@ -372,7 +382,7 @@ function SellerOrderDetails() {
         />
         <StatCard
           label="Total"
-          value={`₹${Number(order.totalPrice || 0).toFixed(2)}`}
+          value={formatINR(Number(order.totalPrice || 0))}
           icon={IndianRupee}
           accent="bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300"
         />
@@ -387,6 +397,11 @@ function SellerOrderDetails() {
                 Order Items ({order.items.length})
               </h2>
             </div>
+            <datalist id="couriers">
+              {["Delhivery", "Blue Dart", "DTDC", "Ekart", "India Post", "Xpressbees", "Shadowfax"].map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
               {order.items.map((item) => {
                 const availableStatusOptions = [
@@ -394,8 +409,10 @@ function SellerOrderDetails() {
                   "Shipped",
                   "Delivered",
                 ].filter(
-                  (opt) => opt !== item.orderStatus && !item.isCancelled
+                  (opt) => opt !== item.orderStatus && !item.isCancelled && !item.isDelivered
                 );
+                const choosingShipped =
+                  itemStatuses[item._id] === "Shipped" && item.orderStatus !== "Shipped";
                 const lineTotal = Number(item.price || 0) * item.quantity;
                 const isThisUpdating = updatingItemId === item._id;
 
@@ -430,12 +447,11 @@ function SellerOrderDetails() {
                               {item.name}
                             </p>
                             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                              Qty: {item.quantity} · ₹
-                              {Number(item.price || 0).toFixed(2)} each
+                              Qty: {item.quantity} · {formatINR(Number(item.price || 0))} each
                             </p>
                           </div>
                           <p className="text-base font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                            ₹{lineTotal.toFixed(2)}
+                            {formatINR(lineTotal)}
                           </p>
                         </div>
 
@@ -446,10 +462,7 @@ function SellerOrderDetails() {
                               Base
                             </span>
                             <span className="font-medium">
-                              ₹
-                              {(
-                                Number(item.basePrice || 0) * item.quantity
-                              ).toFixed(2)}
+                              {formatINR(( Number(item.basePrice || 0) * item.quantity ))}
                             </span>
                           </div>
                           {item.discountAmount > 0 && (
@@ -458,10 +471,7 @@ function SellerOrderDetails() {
                                 Disc ({item.discountPercentage || 0}%)
                               </span>
                               <span>
-                                −₹
-                                {(item.discountAmount * item.quantity).toFixed(
-                                  2
-                                )}
+                                −{formatINR((item.discountAmount * item.quantity))}
                               </span>
                             </div>
                           )}
@@ -470,10 +480,7 @@ function SellerOrderDetails() {
                               Tax ({item.taxPercentage || 0}%)
                             </span>
                             <span className="font-medium">
-                              ₹
-                              {(
-                                Number(item.taxAmount || 0) * item.quantity
-                              ).toFixed(2)}
+                              {formatINR(( Number(item.taxAmount || 0) * item.quantity ))}
                             </span>
                           </div>
                           <div className="flex justify-between">
@@ -481,7 +488,7 @@ function SellerOrderDetails() {
                               Line total
                             </span>
                             <span className="font-semibold">
-                              ₹{lineTotal.toFixed(2)}
+                              {formatINR(lineTotal)}
                             </span>
                           </div>
                         </div>
@@ -496,6 +503,12 @@ function SellerOrderDetails() {
                                 new Date(item.deliveredAt),
                                 "MMM dd, yyyy"
                               )}
+                            </span>
+                          )}
+                          {item.carrier && (
+                            <span className="text-[11px] text-gray-600 dark:text-gray-300">
+                              {item.carrier}
+                              {item.trackingNumber ? ` · ${item.trackingNumber}` : ""}
                             </span>
                           )}
                           {item.isCancelled && item.cancelledAt && (
@@ -544,6 +557,37 @@ function SellerOrderDetails() {
                                 </option>
                               ))}
                             </select>
+                            {choosingShipped && (
+                              <>
+                                <input
+                                  list="couriers"
+                                  value={shipInfo[item._id]?.carrier || ""}
+                                  onChange={(e) =>
+                                    setShipInfo({
+                                      ...shipInfo,
+                                      [item._id]: { ...shipInfo[item._id], carrier: e.target.value },
+                                    })
+                                  }
+                                  maxLength={40}
+                                  placeholder="Courier (optional)"
+                                  aria-label="Courier"
+                                  className="w-40 px-3 py-2 text-xs rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                                />
+                                <input
+                                  value={shipInfo[item._id]?.trackingNumber || ""}
+                                  onChange={(e) =>
+                                    setShipInfo({
+                                      ...shipInfo,
+                                      [item._id]: { ...shipInfo[item._id], trackingNumber: e.target.value },
+                                    })
+                                  }
+                                  maxLength={40}
+                                  placeholder="Tracking number (optional)"
+                                  aria-label="Tracking number"
+                                  className="w-48 px-3 py-2 text-xs rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700"
+                                />
+                              </>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleStatusUpdate(item)}
@@ -589,31 +633,31 @@ function SellerOrderDetails() {
                   Items Price
                 </span>
                 <span className="font-medium">
-                  ₹{Number(order.itemsPrice || 0).toFixed(2)}
+                  {formatINR(Number(order.itemsPrice || 0))}
                 </span>
               </div>
               {order.totalDiscount > 0 && (
                 <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
                   <span>Discount</span>
-                  <span>−₹{Number(order.totalDiscount).toFixed(2)}</span>
+                  <span>−{formatINR(Number(order.totalDiscount))}</span>
                 </div>
               )}
               <div className="flex justify-between">
                 <span className="text-gray-500 dark:text-gray-400">Tax</span>
                 <span className="font-medium">
-                  ₹{Number(order.taxPrice || 0).toFixed(2)}
+                  {formatINR(Number(order.taxPrice || 0))}
                 </span>
               </div>
               {totalSavings > 0 && (
                 <div className="flex justify-between text-emerald-600 dark:text-emerald-400">
                   <span>Savings</span>
-                  <span>−₹{totalSavings.toFixed(2)}</span>
+                  <span>−{formatINR(totalSavings)}</span>
                 </div>
               )}
               <div className="pt-3 mt-2 border-t border-gray-100 dark:border-gray-800 flex justify-between items-center">
                 <span className="font-semibold">Total</span>
                 <span className="text-xl font-bold text-gray-900 dark:text-white">
-                  ₹{Number(order.totalPrice || 0).toFixed(2)}
+                  {formatINR(Number(order.totalPrice || 0))}
                 </span>
               </div>
             </div>
@@ -758,10 +802,7 @@ function SellerOrderDetails() {
                   {selectedItem.name}
                 </p>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Qty: {selectedItem.quantity} · ₹
-                  {(
-                    Number(selectedItem.price || 0) * selectedItem.quantity
-                  ).toFixed(2)}
+                  Qty: {selectedItem.quantity} · {formatINR(( Number(selectedItem.price || 0) * selectedItem.quantity ))}
                 </p>
               </div>
             </div>

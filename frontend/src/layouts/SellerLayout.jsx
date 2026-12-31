@@ -13,6 +13,7 @@ import {
   Upload,
   Tags,
   Home,
+  Wallet,
 } from "lucide-react";
 import { logoutUser } from "../features/auth/authSlice";
 import DemoBanner from "../components/common/DemoBanner";
@@ -51,6 +52,7 @@ export default function SellerLayout() {
       items: [
         { to: "/seller/orders", label: "Manage Orders", icon: ShoppingBag },
         { to: "/seller/returns", label: "Return Requests", icon: RotateCcw },
+        { to: "/seller/earnings", label: "Earnings", icon: Wallet },
       ],
     },
   ];

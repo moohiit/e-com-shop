@@ -2,6 +2,8 @@ import SellerOrder from "../models/SellerOrder.js";
 import Order from "../models/Order.js";
 import Product from "../models/Product.js";
 import User from "../models/User.js";
+import Return from "../models/Return.js";
+import { str } from "../utils/validate.js";
 import { sendEmailInBackground } from "../utils/notify.js";
 import { isDemoUserId, refuseDemo } from "../demo/guard.js";
 import {
@@ -9,6 +11,12 @@ import {
   orderDeliveredEmail,
   orderCancelledEmail,
 } from "../utils/emailTemplates.js";
+import { serverError } from "../utils/http.js";
+
+// What a seller may set an item to here (cancelling has its own route).
+const SETTABLE_STATUSES = ["Processing", "Shipped", "Delivered"];
+// Courier tracking numbers: letters, digits and dashes.
+const TRACKING_RE = /^[A-Za-z0-9-]{4,40}$/;
 
 // 🚀 Seller - Get all their orders
 export const getSellerOrders = async (req, res) => {
@@ -59,10 +67,7 @@ export const getSellerOrders = async (req, res) => {
     });
   } catch (error) {
     console.error("Get seller orders error:", error);
-    res.status(500).json({
-      success: false,
-      message: error.message || "Failed to fetch seller orders",
-    });
+    serverError(res, error, "Failed to fetch seller orders");
   }
 };
 
@@ -107,10 +112,7 @@ export const getSellerOrderById = async (req, res) => {
     });
   } catch (error) {
     console.error("Get seller order by ID error:", error);
-    res.status(500).json({
-      success: false,
-      message: error.message || "Failed to fetch seller order",
-    });
+    serverError(res, error, "Failed to fetch seller order");
   }
 };
 
@@ -119,11 +121,33 @@ export const updateSellerOrderItemStatus = async (req, res) => {
   try {
     const { productId, status } = req.body;
 
-    if (!productId || !status) {
+    if (typeof productId !== "string" || !productId || !status) {
       return res.status(400).json({
         success: false,
         message: "Product ID and status are required",
       });
+    }
+    // Cancelling has its own route, because it refunds and restocks.
+    if (!SETTABLE_STATUSES.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `Status must be one of: ${SETTABLE_STATUSES.join(", ")}`,
+      });
+    }
+
+    // Shipping details, both optional; a tracking number needs its carrier.
+    const carrier = str(req.body.carrier, { max: 40 });
+    const trackingNumber = str(req.body.trackingNumber, { max: 40 });
+    if (status === "Shipped" && trackingNumber) {
+      if (!TRACKING_RE.test(trackingNumber)) {
+        return res.status(400).json({
+          success: false,
+          message: "A tracking number has 4 to 40 letters, digits or dashes",
+        });
+      }
+      if (!carrier) {
+        return res.status(400).json({ success: false, message: "Say which courier the tracking number is for" });
+      }
     }
 
     const sellerOrder = await SellerOrder.findById(req.params.id);
@@ -161,13 +185,35 @@ export const updateSellerOrderItemStatus = async (req, res) => {
         message: "Cannot update status of cancelled item",
       });
     }
-
-    orderItem.orderStatus = status;
-
-    if (status === "Delivered") {
-      orderItem.isDelivered = true;
-      orderItem.deliveredAt = new Date();
+    // Delivery starts the return window and, for cash on delivery, marks the
+    // order paid, so it is not undone here; the buyer can ask for a return.
+    if (orderItem.isDelivered) {
+      return res.status(400).json({
+        success: false,
+        message: "A delivered item cannot be changed",
+      });
     }
+
+    // The same change goes on the seller's copy and on the buyer's order.
+    const applyStatus = (item) => {
+      item.orderStatus = status;
+      if (status === "Shipped") {
+        item.shippedAt = item.shippedAt || new Date();
+        if (carrier) item.carrier = carrier;
+        if (trackingNumber) item.trackingNumber = trackingNumber;
+      }
+      if (status === "Processing") {
+        // Marked shipped by mistake: the shipping details go too.
+        item.shippedAt = undefined;
+        item.carrier = undefined;
+        item.trackingNumber = undefined;
+      }
+      if (status === "Delivered") {
+        item.isDelivered = true;
+        item.deliveredAt = new Date();
+      }
+    };
+    applyStatus(orderItem);
 
     // Update corresponding main Order item
     const mainOrder = await Order.findById(sellerOrder.order);
@@ -178,12 +224,7 @@ export const updateSellerOrderItemStatus = async (req, res) => {
       );
 
       if (mainOrderItem) {
-        mainOrderItem.orderStatus = status;
-
-        if (status === "Delivered") {
-          mainOrderItem.isDelivered = true;
-          mainOrderItem.deliveredAt = new Date();
-        }
+        applyStatus(mainOrderItem);
 
         await mainOrder.save();
 
@@ -214,7 +255,10 @@ export const updateSellerOrderItemStatus = async (req, res) => {
         if (buyer?.email) {
           const emailFn = status === "Shipped" ? orderShippedEmail : orderDeliveredEmail;
           const refreshedOrder = await Order.findById(sellerOrder.order);
-          const { subject, html } = emailFn(refreshedOrder, buyer.name, orderItem.name);
+          const { subject, html } = emailFn(refreshedOrder, buyer.name, orderItem.name, {
+            carrier: orderItem.carrier,
+            trackingNumber: orderItem.trackingNumber,
+          });
           sendEmailInBackground(buyer.email, subject, html, "Status update email");
         }
       }
@@ -428,9 +472,98 @@ export const getSellerDashboard = async (req, res) => {
     });
   } catch (error) {
     console.error("Seller dashboard error:", error);
-    res.status(500).json({
-      success: false,
-      message: error.message || "Failed to load dashboard",
+    serverError(res, error, "Failed to load dashboard");
+  }
+};
+// 🚀 Seller - Earnings
+// Worked out from the seller's own order lines, so cash on delivery and online
+// payments count the same way:
+//   earned     delivered lines, less what was refunded on returns
+//   onTheWay   lines still processing or shipped
+//   cancelled  lines that were cancelled (never earned)
+//   refunded   money sent back to buyers on approved returns
+// plus the last six months of earnings and the latest sales.
+const round2 = (n) => Math.round(n * 100) / 100;
+const monthKey = (date) => {
+  const d = new Date(date);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+};
+
+export const getSellerEarnings = async (req, res) => {
+  try {
+    const sellerId = req.user._id;
+    const [sellerOrders, refunds] = await Promise.all([
+      SellerOrder.find({ seller: sellerId })
+        .select("order items totalPrice isPaid createdAt")
+        .populate({ path: "order", select: "paymentMethod" })
+        .sort({ createdAt: -1 })
+        .lean(),
+      Return.find({ seller: sellerId, status: { $in: ["Approved", "Refunded"] } })
+        .select("refundAmount resolvedAt updatedAt")
+        .lean(),
+    ]);
+
+    // The last six calendar months, oldest first, all starting at zero.
+    const months = [];
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+      months.push({ month: monthKey(d), earned: 0, refunded: 0 });
+    }
+    const byMonth = new Map(months.map((m) => [m.month, m]));
+
+    const totals = { earned: 0, onTheWay: 0, cancelled: 0, refunded: 0, online: 0, cashOnDelivery: 0 };
+    let deliveredLines = 0;
+    for (const so of sellerOrders) {
+      const cod = so.order?.paymentMethod === "Cash on Delivery";
+      for (const item of so.items) {
+        const amount = item.price * item.quantity;
+        if (item.orderStatus === "Cancelled" || item.isCancelled) {
+          totals.cancelled += amount;
+        } else if (item.orderStatus === "Delivered") {
+          totals.earned += amount;
+          deliveredLines += 1;
+          if (cod) totals.cashOnDelivery += amount;
+          else totals.online += amount;
+          const bucket = byMonth.get(monthKey(item.deliveredAt || so.createdAt));
+          if (bucket) bucket.earned += amount;
+        } else {
+          totals.onTheWay += amount;
+        }
+      }
+    }
+    for (const ret of refunds) {
+      totals.refunded += ret.refundAmount;
+      const bucket = byMonth.get(monthKey(ret.resolvedAt || ret.updatedAt));
+      if (bucket) bucket.refunded += ret.refundAmount;
+    }
+    totals.earned -= totals.refunded;
+
+    const recent = sellerOrders.slice(0, 20).map((so) => {
+      const live = so.items.filter((i) => i.orderStatus !== "Cancelled" && !i.isCancelled);
+      return {
+        _id: so._id,
+        order: so.order?._id,
+        createdAt: so.createdAt,
+        paymentMethod: so.order?.paymentMethod || null,
+        isPaid: so.isPaid,
+        items: so.items.length,
+        amount: round2(live.reduce((sum, i) => sum + i.price * i.quantity, 0)),
+        statuses: [...new Set(so.items.map((i) => i.orderStatus))],
+      };
     });
+
+    res.json({
+      success: true,
+      data: {
+        totals: Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, round2(v)])),
+        deliveredLines,
+        orders: sellerOrders.length,
+        months: months.map((m) => ({ ...m, earned: round2(m.earned - m.refunded), refunded: round2(m.refunded) })),
+        recent,
+      },
+    });
+  } catch (error) {
+    serverError(res, error, "Failed to load earnings");
   }
 };

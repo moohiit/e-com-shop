@@ -146,13 +146,19 @@ export const orderConfirmationEmail = (order, userName) => {
 };
 
 // ─── Item Shipped ───
-export const orderShippedEmail = (order, userName, itemName) => {
+export const orderShippedEmail = (order, userName, itemName, shipment = {}) => {
+  const tracking = shipment.carrier
+    ? `<p>Courier: <strong>${escapeHtml(shipment.carrier)}</strong>${
+        shipment.trackingNumber ? `, tracking number <strong>${escapeHtml(shipment.trackingNumber)}</strong>` : ""
+      }</p>`
+    : "";
   const content = `
     <p>Hi ${escapeHtml(userName)},</p>
     <p>Great news! An item from your order <strong>#${order._id}</strong> has been shipped.</p>
     <p style="background-color:#fef3c7; padding:12px; border-radius:6px;">
       <strong>${escapeHtml(itemName)}</strong> is now on its way!
     </p>
+    ${tracking}
     <h3>Order Items</h3>
     ${buildItemsTable(order.orderItems, true)}
     <p>You will receive another email when your item is delivered.</p>

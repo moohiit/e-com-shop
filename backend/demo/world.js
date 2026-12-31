@@ -385,7 +385,15 @@ const itemState = (spec, productKey, now) => {
   const at = (ago) => new Date(now - ago);
   const state = {};
 
-  if (spec.state === "Shipped") state.orderStatus = "Shipped";
+  if (spec.state === "Shipped") {
+    // A made-up courier booking, so the demo shows what the buyer sees.
+    Object.assign(state, {
+      orderStatus: "Shipped",
+      shippedAt: at(24 * 60 * 60 * 1000),
+      carrier: "Delhivery",
+      trackingNumber: `DEMO-${productKey.slice(0, 6).toUpperCase()}`,
+    });
+  }
   if (spec.state === "Delivered") {
     Object.assign(state, {
       orderStatus: "Delivered",

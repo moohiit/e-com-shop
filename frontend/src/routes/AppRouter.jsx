@@ -47,6 +47,10 @@ const BulkUpload = lazy(() => import("../pages/Seller/BulkUpload"));
 const ChatPage = lazy(() => import("../pages/Chat/ChatPage"));
 const ApplyAsSeller = lazy(() => import("../pages/SellerApplication/ApplyAsSeller"));
 const SellerApplications = lazy(() => import("../pages/Admin/SellerApplications"));
+const AdminOrders = lazy(() => import("../pages/Admin/AdminOrders"));
+const AdminReturns = lazy(() => import("../pages/Admin/AdminReturns"));
+const AdminPayments = lazy(() => import("../pages/Admin/AdminPayments"));
+const SellerEarnings = lazy(() => import("../pages/Seller/Earnings"));
 const FAQs = lazy(() => import("../pages/Info/FAQs"));
 const Shipping = lazy(() => import("../pages/Info/Shipping"));
 const Returns = lazy(() => import("../pages/Info/Returns"));
@@ -130,6 +134,7 @@ export function AppRouter() {
             <Route path="inventory" element={<InventoryManagement />} />
             <Route path="bulk-upload" element={<BulkUpload />} />
             <Route path="order/:id" element={<SellerOrderDetails />} />
+            <Route path="earnings" element={<SellerEarnings />} />
 
           </Route>
         </Route>
@@ -141,6 +146,9 @@ export function AppRouter() {
             <Route path="products" element={<AdminProducts />} />
             <Route path="categories" element={<AdminCategories />} />
             <Route path="seller-applications" element={<SellerApplications />} />
+            <Route path="orders" element={<AdminOrders />} />
+            <Route path="returns" element={<AdminReturns />} />
+            <Route path="payments" element={<AdminPayments />} />
           </Route>
         </Route>
 

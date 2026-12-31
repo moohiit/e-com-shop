@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { PLACEHOLDER_IMAGE } from "../../utils/images";
 import { shortOrderId } from "../../utils/orderId";
+import { formatINR } from "../../utils/money";
 
 const STATUS_CONFIG = {
   Processing: { color: "blue", icon: Clock },
@@ -198,7 +199,7 @@ function OrderDetails() {
       const refund = result?.refund;
       if (refund?.refunded) {
         toast.success(
-          `Item cancelled. ₹${refund.amount.toFixed(2)} refund initiated — ${
+          `Item cancelled. ${formatINR(refund.amount)} refund initiated — ${
             refund.method === "bank_transfer"
               ? "will be credited to your bank account"
               : "will be credited to your original payment method"
@@ -350,7 +351,7 @@ function OrderDetails() {
                 {order.isPaid ? "Paid" : "Payment Pending"}
               </span>
               <p className="text-2xl md:text-3xl font-bold">
-                ₹{Number(order.totalPrice || 0).toFixed(2)}
+                {formatINR(Number(order.totalPrice || 0))}
               </p>
               {order.isPaid && (
                 <button
@@ -400,8 +401,7 @@ function OrderDetails() {
                       : "text-green-800 dark:text-green-300"
                   }`}
                 >
-                  Refund of ₹
-                  {(cancelledTotal + (allCancelled ? order.shippingPrice || 0 : 0)).toFixed(2)}{" "}
+                  Refund of {formatINR((cancelledTotal + (allCancelled ? order.shippingPrice || 0 : 0)))}{" "}
                   initiated
                 </p>
                 <p
@@ -497,17 +497,17 @@ function OrderDetails() {
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-gray-500 dark:text-gray-400">Items</span>
-                  <span>₹{order.itemsPrice?.toFixed(2)}</span>
+                  <span>{formatINR(order.itemsPrice)}</span>
                 </div>
                 {order.totalDiscount > 0 && (
                   <div className="flex justify-between text-green-600 dark:text-green-400">
                     <span>Discount</span>
-                    <span>−₹{order.totalDiscount.toFixed(2)}</span>
+                    <span>−{formatINR(order.totalDiscount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
                   <span className="text-gray-500 dark:text-gray-400">Tax</span>
-                  <span>₹{order.taxPrice?.toFixed(2)}</span>
+                  <span>{formatINR(order.taxPrice)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-gray-500 dark:text-gray-400">Delivery</span>
@@ -520,24 +520,20 @@ function OrderDetails() {
                   >
                     {order.shippingPrice === 0
                       ? "FREE"
-                      : `₹${order.shippingPrice?.toFixed(2)}`}
+                      : formatINR(order.shippingPrice)}
                   </span>
                 </div>
                 <div className="border-t border-gray-100 dark:border-gray-800 pt-2">
                   <div className="flex justify-between font-bold text-base">
                     <span>Total</span>
-                    <span>₹{order.totalPrice?.toFixed(2)}</span>
+                    <span>{formatINR(order.totalPrice)}</span>
                   </div>
                 </div>
                 {cancelledTotal > 0 && (
                   <div className="flex justify-between text-red-600 dark:text-red-400 text-xs">
                     <span>Refunded (cancelled items)</span>
                     <span>
-                      −₹
-                      {(
-                        cancelledTotal +
-                        (allCancelled ? order.shippingPrice || 0 : 0)
-                      ).toFixed(2)}
+                      −{formatINR(( cancelledTotal + (allCancelled ? order.shippingPrice || 0 : 0) ))}
                     </span>
                   </div>
                 )}
@@ -601,17 +597,28 @@ function OrderDetails() {
                                 {item.name}
                               </Link>
                               <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
-                                Qty: {item.quantity} &middot; ₹{item.price?.toFixed(2)} each
+                                Qty: {item.quantity} &middot; {formatINR(item.price)} each
                               </p>
                             </div>
                             <p className="text-sm font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                              ₹{lineTotal.toFixed(2)}
+                              {formatINR(lineTotal)}
                             </p>
                           </div>
 
                           {/* Status badges */}
                           <div className="flex flex-wrap gap-2 mt-2">
                             <StatusBadge status={item.orderStatus} />
+                            {item.orderStatus === "Shipped" && item.carrier && (
+                              <span className="text-[11px] text-gray-600 dark:text-gray-300">
+                                Shipped with {item.carrier}
+                                {item.trackingNumber ? (
+                                  <>
+                                    {" · tracking no. "}
+                                    <span className="font-mono select-all">{item.trackingNumber}</span>
+                                  </>
+                                ) : null}
+                              </span>
+                            )}
                             {item.isDelivered && item.deliveredAt && (
                               <span className="text-[11px] text-gray-500 dark:text-gray-400">
                                 Delivered {format(new Date(item.deliveredAt), "MMM dd")}
@@ -645,8 +652,7 @@ function OrderDetails() {
                           {item.isCancelled && order.isPaid && (
                             <div className="mt-2 bg-gray-50 dark:bg-gray-800 rounded-lg p-2.5 text-xs">
                               <p className="font-medium text-gray-700 dark:text-gray-300">
-                                <IndianRupee size={11} className="inline -mt-0.5" /> Refund: ₹
-                                {lineTotal.toFixed(2)}
+                                <IndianRupee size={11} className="inline -mt-0.5" /> Refund: {formatINR(lineTotal)}
                               </p>
                               <p className="text-gray-500 dark:text-gray-400 mt-0.5">
                                 {isCOD
@@ -668,7 +674,7 @@ function OrderDetails() {
                               }`}
                             >
                               <p className="font-medium">
-                                Return {returnReq.status} — ₹{returnReq.refundAmount?.toFixed(2)}
+                                Return {returnReq.status} — {formatINR(returnReq.refundAmount)}
                               </p>
                               {returnReq.status === "Refunded" && (
                                 <p className="text-gray-500 dark:text-gray-400 mt-0.5">
@@ -750,7 +756,7 @@ function OrderDetails() {
                           </div>
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-semibold">
-                              ₹{so.totalPrice?.toFixed(2)}
+                              {formatINR(so.totalPrice)}
                             </span>
                             {isExpanded ? (
                               <ChevronUp size={14} className="text-gray-400" />
@@ -774,7 +780,7 @@ function OrderDetails() {
                                   </p>
                                 </div>
                                 <p className="font-medium whitespace-nowrap ml-3">
-                                  ₹{(si.price * si.quantity).toFixed(2)}
+                                  {formatINR((si.price * si.quantity))}
                                 </p>
                               </div>
                             ))}
@@ -836,8 +842,7 @@ function OrderDetails() {
               <div className="min-w-0">
                 <p className="font-medium text-sm line-clamp-1">{cancelDialog.name}</p>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Qty: {cancelDialog.quantity} &middot; ₹
-                  {(cancelDialog.price * cancelDialog.quantity).toFixed(2)}
+                  Qty: {cancelDialog.quantity} &middot; {formatINR((cancelDialog.price * cancelDialog.quantity))}
                 </p>
               </div>
             </div>
@@ -846,8 +851,7 @@ function OrderDetails() {
             {order.isPaid && order.paymentMethod !== "Cash on Delivery" && (
               <div className="bg-green-50 dark:bg-green-900/10 border border-green-200 dark:border-green-900 rounded-lg p-3">
                 <p className="text-xs font-semibold text-green-700 dark:text-green-300 flex items-center gap-1">
-                  <ShieldCheck size={13} /> Refund of ₹
-                  {(cancelDialog.price * cancelDialog.quantity).toFixed(2)} will be
+                  <ShieldCheck size={13} /> Refund of {formatINR((cancelDialog.price * cancelDialog.quantity))} will be
                   initiated to your original payment method.
                 </p>
               </div>
@@ -855,8 +859,7 @@ function OrderDetails() {
             {order.isPaid && isCOD && (
               <div className="bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900 rounded-lg p-3">
                 <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 flex items-center gap-1">
-                  <Banknote size={13} /> Refund of ₹
-                  {(cancelDialog.price * cancelDialog.quantity).toFixed(2)} will be
+                  <Banknote size={13} /> Refund of {formatINR((cancelDialog.price * cancelDialog.quantity))} will be
                   processed to your bank account within 5-7 business days.
                 </p>
               </div>
@@ -939,8 +942,7 @@ function OrderDetails() {
               <div className="min-w-0">
                 <p className="font-medium text-sm line-clamp-1">{returnDialog.name}</p>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Qty: {returnDialog.quantity} &middot; Refund: ₹
-                  {(returnDialog.price * returnDialog.quantity).toFixed(2)}
+                  Qty: {returnDialog.quantity} &middot; Refund: {formatINR((returnDialog.price * returnDialog.quantity))}
                 </p>
               </div>
             </div>

@@ -38,6 +38,10 @@ const sellerOrderSchema = new mongoose.Schema(
         cancellationReason: { type: String },
         isDelivered: { type: Boolean, default: false },
         deliveredAt: { type: Date },
+        // Set when the seller marks the item shipped (both optional).
+        carrier: { type: String, trim: true, maxlength: 40 },
+        trackingNumber: { type: String, trim: true, maxlength: 40 },
+        shippedAt: { type: Date },
       },
     ],
     itemsPrice: { type: Number, required: true }, // Total base price

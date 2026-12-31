@@ -1,4 +1,5 @@
 import { useState } from "react";
+import ProductManageCard from "../../components/products/ProductManageCard";
 import {
   useFetchAllProductsSellerQuery,
   useDeleteProductMutation,
@@ -13,6 +14,7 @@ import { setSelectedProduct } from "../../features/products/productSlice";
 import { useDispatch } from "react-redux";
 import { useIsDemo, DEMO_HINT } from "../../features/demo/demo";
 import DemoNote from "../../components/common/DemoNote";
+import { formatINR } from "../../utils/money";
 
 function ManageProducts() {
   const dispatch = useDispatch();
@@ -163,7 +165,8 @@ function ManageProducts() {
       {isLoading && <Loader2 className="animate-spin mx-auto" size={24} />}
       {isError && <p className="text-red-500">Failed to load products.</p>}
 
-      <div className="overflow-x-auto">
+      {/* Wide screens: the full table */}
+      <div className="hidden md:block overflow-x-auto">
         <table className="min-w-full border divide-y divide-gray-300 dark:divide-gray-700">
           <thead className="bg-gray-100 dark:bg-gray-800">
             <tr>
@@ -215,10 +218,10 @@ function ManageProducts() {
                   )}
                 </td>
                 <td className="p-2 text-gray-800 dark:text-gray-200">
-                  ₹{product.basePrice}
+                  {formatINR(product.basePrice)}
                 </td>
                 <td className="p-2 text-gray-800 dark:text-gray-200">
-                  ₹{product.finalPrice}
+                  {formatINR(product.finalPrice)}
                 </td>
                 <td className="p-2 text-gray-800 dark:text-gray-200">
                   {product.brand}
@@ -263,6 +266,22 @@ function ManageProducts() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Phones: one card per product */}
+      <div className="md:hidden space-y-3">
+        {data?.products?.map((product) => (
+          <ProductManageCard
+            key={product._id}
+            product={product}
+            onEdit={handleEditProduct}
+            onDelete={handleDelete}
+            onToggle={handleProductStatus}
+            disabled={locked(product)}
+            disabledHint={DEMO_HINT}
+            showSeller={false}
+          />
+        ))}
       </div>
 
       <div className="flex justify-between items-center mt-4">
