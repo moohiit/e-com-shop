@@ -158,7 +158,7 @@ Copy `.env.example` to `.env` in the project root and fill it in.
 | `CONTACT_EMAIL` | yes | Where contact-form messages are delivered |
 | `RESEND_API_KEY` | hosted | When set, email is sent through Resend's HTTPS API. `MAIL_FROM` must then be on a domain verified in Resend |
 | `SMTP_HOST`, `SMTP_PORT`, `EMAIL_USER`, `EMAIL_PASS` | local | SMTP mailbox, used when `RESEND_API_KEY` is empty |
-| `KEEP_ALIVE_URLS` | no | Comma-separated URLs to request every 10 minutes during the day, to keep a free Render instance awake |
+| `KEEP_ALIVE_URLS` | no | Comma-separated URLs to request every 10 minutes from 10:00 to 19:00 IST (04:30-13:30 UTC), to keep a free Render instance awake inside the 750 free hours a month (`backend/utils/keepAlive.js`) |
 
 The frontend has its own file, `frontend/.env` (see `frontend/.env.example`). Everything in it ends up in public JavaScript, so it must never hold a secret.
 
