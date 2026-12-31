@@ -15,6 +15,7 @@ import {
 } from "../utils/pricing.js";
 import { placeOrder, PAYMENT_COD } from "../utils/placeOrder.js";
 import { DEMO_ORDER_REFUSAL, onlySampleProducts } from "../demo/guard.js";
+import { serverError } from "../utils/http.js";
 
 // 🚀 Create Order with Seller Orders (cash on delivery)
 // Online payments never come through here: they go through
@@ -135,10 +136,7 @@ export const getMyOrders = async (req, res) => {
     });
   } catch (error) {
     console.error("Get my orders error:", error);
-    res.status(500).json({
-      success: false,
-      message: error.message || "Failed to fetch orders",
-    });
+    serverError(res, error, "Failed to fetch orders");
   }
 };
 
@@ -186,24 +184,46 @@ export const getOrderById = async (req, res) => {
     res.json({ order, success: true, message: "Order fetched successfully" });
   } catch (error) {
     console.error("Get order by ID error:", error);
-    res.status(500).json({
-      success: false,
-      message: error.message || "Failed to fetch order",
-    });
+    serverError(res, error, "Failed to fetch order");
   }
 };
 
+// Item statuses and payment kinds the admin order list can be filtered by.
+const ITEM_STATUSES = ["Processing", "Shipped", "Delivered", "Cancelled"];
+const PAYMENT_FILTERS = { cod: PAYMENT_COD, online: "Online Payment" };
+
 // 🚀 Admin - Get All Orders
+// ?page=1&limit=10 (at most 50), optional ?status=<an item status> (orders
+// with at least one item in it), ?payment=cod|online and ?q=<order number>
+// (the end of the order id, as shown to people).
 export const getAllOrders = async (req, res) => {
   try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = 10;
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 50);
     const skip = (page - 1) * limit;
-    
-    const totalOrders = await Order.countDocuments();
+
+    const filter = {};
+    if (ITEM_STATUSES.includes(req.query.status)) {
+      filter["orderItems.orderStatus"] = req.query.status;
+    }
+    if (PAYMENT_FILTERS[req.query.payment]) {
+      filter.paymentMethod = PAYMENT_FILTERS[req.query.payment];
+    }
+    const q = typeof req.query.q === "string" ? req.query.q.trim().replace(/^#/, "") : "";
+    if (q) {
+      if (!/^[a-f\d]{1,24}$/i.test(q)) {
+        return res.json({ orders: [], total: 0, totalPages: 0, currentPage: page, success: true });
+      }
+      // The id is hex; match the end of it as text.
+      filter.$expr = {
+        $regexMatch: { input: { $toString: "$_id" }, regex: `${q.toLowerCase()}$` },
+      };
+    }
+
+    const totalOrders = await Order.countDocuments(filter);
     const totalPages = Math.ceil(totalOrders / limit);
 
-    const orders = await Order.find()
+    const orders = await Order.find(filter)
       .populate([
         { path: "user", select: "name email" },
         {
@@ -212,14 +232,11 @@ export const getAllOrders = async (req, res) => {
         },
         {
           path: "orderItems.product",
-          select: "name description brand basePrice discountPercentage taxPercentage images categories isActive",
-          populate: {
-            path: "categories",
-            select: "name slug",
-          },
+          select: "name brand images isActive",
         },
-        { 
+        {
           path: "sellerOrders",
+          select: "seller totalPrice isPaid",
           populate: {
             path: "seller",
             select: "name email",
@@ -232,6 +249,7 @@ export const getAllOrders = async (req, res) => {
 
     res.json({
       orders,
+      total: totalOrders,
       totalPages,
       currentPage: page,
       success: true,
@@ -241,7 +259,7 @@ export const getAllOrders = async (req, res) => {
     console.error("Get all orders error:", error);
     res.status(500).json({
       success: false,
-      message: error.message || "Failed to fetch orders",
+      message: "Failed to fetch orders",
     });
   }
 };
@@ -277,10 +295,7 @@ export const deleteOrder = async (req, res) => {
     });
   } catch (error) {
     console.error("Delete order error:", error);
-    res.status(500).json({
-      success: false,
-      message: error.message || "Failed to delete order",
-    });
+    serverError(res, error, "Failed to delete order");
   }
 };
 
@@ -403,10 +418,6 @@ export const cancelOrderItem = async (req, res) => {
       refund: refundInfo,
     });
   } catch (error) {
-    console.error("Cancel order item error:", error);
-    res.status(500).json({
-      success: false,
-      message: "Failed to cancel order item"
-    });
+    serverError(res, error, "Failed to cancel order item");
   }
 };

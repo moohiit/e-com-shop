@@ -9,6 +9,9 @@ import {
   Boxes,
   Tags,
   UserCheck,
+  ShoppingBag,
+  RotateCcw,
+  CreditCard,
 } from "lucide-react";
 import { logoutUser } from "../features/auth/authSlice";
 import DemoBanner from "../components/common/DemoBanner";
@@ -29,6 +32,14 @@ export default function AdminLayout() {
           label: "Dashboard",
           icon: LayoutDashboard,
         },
+      ],
+    },
+    {
+      heading: "Sales",
+      items: [
+        { to: "/admin/orders", label: "Orders", icon: ShoppingBag },
+        { to: "/admin/returns", label: "Returns", icon: RotateCcw },
+        { to: "/admin/payments", label: "Payments", icon: CreditCard },
       ],
     },
     {

@@ -26,8 +26,20 @@ export const transactionApiSlice = apiSlice.injectEndpoints({
       query: () => "/transactions",
       providesTags: ["Transaction"],
     }),
+    // { page, limit, status }
     getAllTransactions: builder.query({
-      query: () => "/transactions/admin",
+      query: ({ page = 1, limit = 25, status } = {}) => ({
+        url: "/transactions/admin",
+        params: status ? { page, limit, status } : { page, limit },
+      }),
+      providesTags: ["Transaction"],
+    }),
+    // Online checkouts that need a person; { all: true } lists every paid one
+    getCheckoutIssues: builder.query({
+      query: ({ all = false } = {}) => ({
+        url: "/transactions/admin/checkouts",
+        params: all ? { all: 1 } : {},
+      }),
       providesTags: ["Transaction"],
     }),
     updateTransactionStatus: builder.mutation({
@@ -64,6 +76,7 @@ export const {
   useGetTransactionByIdQuery,
   useGetAllUserTransactionsQuery,
   useGetAllTransactionsQuery,
+  useGetCheckoutIssuesQuery,
   useUpdateTransactionStatusMutation,
   useDeleteTransactionMutation,
   useGetUserTransactionsQuery,

@@ -48,10 +48,11 @@ export const returnApiSlice = apiSlice.injectEndpoints({
     }),
 
     // Admin: get all returns
+    // { status, page, limit }
     getAllReturns: builder.query({
-      query: (status) => ({
+      query: ({ status, page = 1, limit = 20 } = {}) => ({
         url: "/returns/admin",
-        params: status ? { status } : {},
+        params: status ? { status, page, limit } : { page, limit },
       }),
       providesTags: ["Return"],
     }),

@@ -1,5 +1,9 @@
 import { apiSlice } from "../../services/apiSlice";
 
+// Leaves out filters that are not set, so they are not sent as "undefined".
+const dropEmpty = (params) =>
+  Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ""));
+
 export const orderApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     // ✅ Create Order
@@ -13,8 +17,9 @@ export const orderApi = apiSlice.injectEndpoints({
     }),
 
     // ✅ Get All Orders (Admin)
+    // { page, limit, status, payment: "cod" | "online", q: order number }
     getAllOrders: builder.query({
-      query: ({ page }) => `/orders?page=${page}`,
+      query: (params = {}) => ({ url: "/orders", params: dropEmpty(params) }),
       providesTags: ["AdminOrder"],
     }),
 
@@ -28,20 +33,6 @@ export const orderApi = apiSlice.injectEndpoints({
     getOrderById: builder.query({
       query: (id) => `/orders/${id}`,
       providesTags: (result, error, id) => [{ type: "Order", id }],
-    }),
-
-    // ✅ Mark Order As Paid
-    updateOrderToPaid: builder.mutation({
-      query: ({ id, paymentResult }) => ({
-        url: `/orders/${id}/pay`,
-        method: "PUT",
-        body: paymentResult,
-      }),
-      invalidatesTags: (result, error, { id }) => [
-        { type: "Order", id },
-        "MyOrder",
-        "AdminOrder",
-      ],
     }),
 
     // ✅ Delete Order
@@ -79,7 +70,6 @@ export const {
   useGetAllOrdersQuery,
   useGetMyOrdersQuery,
   useGetOrderByIdQuery,
-  useUpdateOrderToPaidMutation,
   useDeleteOrderMutation,
   useCancelOrderItemMutation,
 } = orderApi;

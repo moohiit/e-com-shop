@@ -8,6 +8,7 @@ import { processRefund } from "./refundController.js";
 import { sendEmailInBackground } from "../utils/notify.js";
 import { isDemoUserId, refuseDemo } from "../demo/guard.js";
 import { orderCancelledEmail } from "../utils/emailTemplates.js";
+import { serverError } from "../utils/http.js";
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -93,7 +94,7 @@ export const createReturnRequest = async (req, res) => {
         .status(400)
         .json({ success: false, message: "A return request already exists for this item." });
     }
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -107,7 +108,7 @@ export const getMyReturns = async (req, res) => {
 
     res.json({ success: true, returns });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -126,7 +127,7 @@ export const getSellerReturns = async (req, res) => {
 
     res.json({ success: true, returns });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -233,7 +234,7 @@ export const approveReturn = async (req, res) => {
 
     res.json({ success: true, returnRequest, message: "Return approved and refund processed." });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -271,7 +272,7 @@ export const rejectReturn = async (req, res) => {
 
     res.json({ success: true, returnRequest, message: "Return request rejected." });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err);
   }
 };
 
@@ -280,17 +281,34 @@ export const getAllReturns = async (req, res) => {
   try {
     const { status } = req.query;
     const query = {};
-    if (status) query.status = status;
+    if (["Pending", "Approved", "Rejected", "Refunded"].includes(status)) query.status = status;
 
-    const returns = await Return.find(query)
-      .populate("product", "name images")
-      .populate("user", "name email")
-      .populate("seller", "name email")
-      .populate("order", "_id createdAt paymentMethod isPaid")
-      .sort({ createdAt: -1 });
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 50);
 
-    res.json({ success: true, returns });
+    const [returns, total, counts] = await Promise.all([
+      Return.find(query)
+        .populate("product", "name images")
+        .populate("user", "name email")
+        .populate("seller", "name email")
+        .populate("order", "_id createdAt paymentMethod isPaid")
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Return.countDocuments(query),
+      Return.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+    ]);
+
+    res.json({
+      success: true,
+      returns,
+      total,
+      page,
+      totalPages: Math.ceil(total / limit),
+      // How many returns are in each status, for the filter tabs.
+      counts: Object.fromEntries(counts.map((c) => [c._id, c.count])),
+    });
   } catch (err) {
-    res.status(500).json({ success: false, message: err.message });
+    serverError(res, err, "Failed to fetch returns");
   }
 };
