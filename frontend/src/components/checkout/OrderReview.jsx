@@ -24,6 +24,7 @@ import {
 import RazorpayTestNote from "./RazorpayTestNote";
 import DemoNote from "../common/DemoNote";
 import { PLACEHOLDER_IMAGE } from "../../utils/images";
+import { formatINR } from "../../utils/money";
 
 const OrderReview = ({ onBack, selectedAddress }) => {
   const user = useSelector((state) => state.auth.user);
@@ -91,8 +92,12 @@ const OrderReview = ({ onBack, selectedAddress }) => {
 
     try {
       // The server prices the cart itself; the browser never sends an amount.
+      // The address is saved with the cart, so the order is still placed if
+      // this tab is closed right after paying.
+      const { orderItems, shippingAddress } = buildOrderData();
       const { razorpayOrderId, amount, currency, keyId } = await initiatePayment({
-        orderItems: buildOrderData().orderItems,
+        orderItems,
+        shippingAddress,
       }).unwrap();
 
       const options = {
@@ -119,9 +124,12 @@ const OrderReview = ({ onBack, selectedAddress }) => {
               state: { orderId: result.order._id, totalPrice },
             });
           } catch (error) {
+            // The cart is kept: the server's message says whether the payment
+            // is being refunded, and the buyer may want to adjust and retry.
             toast.error(
               error?.data?.message ||
-                "Payment verified but order creation failed. Contact support."
+                "We could not confirm your order. If money was taken, check My Orders in a few minutes.",
+              { duration: 10000 }
             );
           }
         },
@@ -214,7 +222,7 @@ const OrderReview = ({ onBack, selectedAddress }) => {
                 </p>
                 <div className="flex items-baseline gap-2 mt-0.5">
                   <span className="text-xs text-gray-500 dark:text-gray-400">
-                    ₹{unitPrice.toFixed(2)} x {item.quantity}
+                    {formatINR(unitPrice)} x {item.quantity}
                   </span>
                   {hasDiscount && (
                     <span className="text-[11px] font-semibold text-green-600 dark:text-green-400">
@@ -224,7 +232,7 @@ const OrderReview = ({ onBack, selectedAddress }) => {
                 </div>
               </div>
               <p className="text-sm font-semibold text-gray-900 dark:text-white whitespace-nowrap self-center">
-                ₹{itemTotal.toFixed(2)}
+                {formatINR(itemTotal)}
               </p>
             </div>
           );
@@ -235,19 +243,19 @@ const OrderReview = ({ onBack, selectedAddress }) => {
       <div className="bg-gray-50 dark:bg-gray-800 rounded-xl p-4 space-y-2.5 text-sm">
         <div className="flex justify-between">
           <span className="text-gray-600 dark:text-gray-400">Subtotal</span>
-          <span className="font-medium">₹{itemsPrice.toFixed(2)}</span>
+          <span className="font-medium">{formatINR(itemsPrice)}</span>
         </div>
         {totalDiscount > 0 && (
           <div className="flex justify-between text-green-600 dark:text-green-400">
             <span className="flex items-center gap-1">
               <Tag size={13} /> Discount
             </span>
-            <span className="font-medium">−₹{totalDiscount.toFixed(2)}</span>
+            <span className="font-medium">−{formatINR(totalDiscount)}</span>
           </div>
         )}
         <div className="flex justify-between">
           <span className="text-gray-600 dark:text-gray-400">Tax</span>
-          <span className="font-medium">₹{taxPrice.toFixed(2)}</span>
+          <span className="font-medium">{formatINR(taxPrice)}</span>
         </div>
         <div className="flex justify-between">
           <span className="text-gray-600 dark:text-gray-400 flex items-center gap-1">
@@ -258,18 +266,18 @@ const OrderReview = ({ onBack, selectedAddress }) => {
               shippingPrice === 0 ? "text-green-600 dark:text-green-400" : ""
             }`}
           >
-            {shippingPrice === 0 ? "FREE" : `₹${shippingPrice.toFixed(2)}`}
+            {shippingPrice === 0 ? "FREE" : formatINR(shippingPrice)}
           </span>
         </div>
         <div className="border-t border-gray-200 dark:border-gray-700 pt-2.5">
           <div className="flex justify-between text-base font-bold text-gray-900 dark:text-white">
             <span>Total</span>
-            <span>₹{totalPrice.toFixed(2)}</span>
+            <span>{formatINR(totalPrice)}</span>
           </div>
         </div>
         {isCOD && (
           <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-            Pay ₹{totalPrice.toFixed(2)} at the time of delivery
+            Pay {formatINR(totalPrice)} at the time of delivery
           </p>
         )}
       </div>

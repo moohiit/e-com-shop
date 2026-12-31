@@ -1,26 +1,19 @@
 import crypto from "crypto";
 import { razorpayInstance } from "../config/razorpay.js";
 import Address from "../models/Address.js";
+import Checkout from "../models/Checkout.js";
 import Transaction from "../models/Transaction.js";
 import SellerTransaction from "../models/SellerTransaction.js";
-import User from "../models/User.js";
-import { sendEmailInBackground } from "../utils/notify.js";
-import { orderConfirmationEmail } from "../utils/emailTemplates.js";
 import { isObjectId } from "../utils/validate.js";
-import {
-  parseOrderItems,
-  priceOrderItems,
-  reserveStock,
-  releaseStock,
-  toPaise,
-} from "../utils/pricing.js";
-import { placeOrder, PAYMENT_ONLINE } from "../utils/placeOrder.js";
+import { parseOrderItems, priceOrderItems, toPaise } from "../utils/pricing.js";
+import { closeCheckout, fulfilPaidOrder, refundPayment } from "../utils/paidCheckout.js";
 import {
   DEMO_ORDER_REFUSAL,
   onlySampleProducts,
   razorpayIsInTestMode,
   refuseDemo,
 } from "../demo/guard.js";
+import { serverError } from "../utils/http.js";
 
 const TRANSACTION_STATUSES = ["success", "pending", "failed", "refunded"];
 
@@ -36,30 +29,18 @@ const signatureMatches = (orderId, paymentId, signature) => {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 };
 
-/** Sends the whole payment back. Returns whether Razorpay accepted the refund. */
-const refundPayment = async (paymentId, reason) => {
-  try {
-    await razorpayInstance.payments.refund(paymentId, {
-      speed: "normal",
-      notes: { reason },
-    });
-    return true;
-  } catch (err) {
-    console.error(
-      "Refund failed for payment",
-      paymentId,
-      err?.error?.description || err?.message || err
-    );
-    return false;
-  }
-};
-
 /**
  * Ends a request where the buyer has paid but no order can be created:
  * refunds the payment and says so.
  */
-const refuseAndRefund = async (res, status, message, paymentId) => {
+const refuseAndRefund = async (res, status, message, paymentId, razorpayOrderId) => {
   const refunded = await refundPayment(paymentId, message);
+  if (razorpayOrderId) {
+    await closeCheckout({ razorpayOrderId }, refunded ? "refunded" : "refund_failed", {
+      paymentId,
+      note: message,
+    });
+  }
   return res.status(status).json({
     success: false,
     refunded,
@@ -89,6 +70,19 @@ export const initiateRazorpayPayment = async (req, res) => {
       }
     }
 
+    // The address is optional here (older pages do not send it), but when it
+    // comes it must be the buyer's own. It is saved with the cart below, so the
+    // order can still be placed if the browser never reports the payment.
+    const { shippingAddress } = req.body;
+    if (shippingAddress !== undefined && shippingAddress !== null) {
+      const ownsAddress =
+        isObjectId(shippingAddress) &&
+        (await Address.exists({ _id: shippingAddress, user: req.user._id }));
+      if (!ownsAddress) {
+        return res.status(400).json({ success: false, message: "The delivery address is not one of yours." });
+      }
+    }
+
     const priced = await priceOrderItems(parsed.items);
     if (priced.error) {
       return res.status(priced.status).json({ success: false, message: priced.error });
@@ -101,6 +95,19 @@ export const initiateRazorpayPayment = async (req, res) => {
       // Ties the Razorpay order to the account that started it.
       notes: { userId: req.user._id.toString() },
     });
+
+    try {
+      await Checkout.create({
+        razorpayOrderId: razorpayOrder.id,
+        user: req.user._id,
+        orderItems: parsed.items,
+        shippingAddress: shippingAddress || undefined,
+        amount: Number(razorpayOrder.amount) || toPaise(priced.totalPrice),
+      });
+    } catch (saveErr) {
+      // Paying still works without it; only the closed-tab rescue is lost.
+      console.error("Could not save the checkout:", saveErr?.message || saveErr);
+    }
 
     res.json({
       success: true,
@@ -133,7 +140,7 @@ export const initiateRazorpayPayment = async (req, res) => {
 
 // Verify Razorpay Payment AND Create Order (payment-first flow)
 export const verifyAndCreateOrder = async (req, res) => {
-  let reserved = [];
+  let paymentConfirmed = false;
   const { razorpayOrderId, razorpayPaymentId, razorpaySignature, orderData } = req.body;
 
   try {
@@ -173,107 +180,76 @@ export const verifyAndCreateOrder = async (req, res) => {
     }
 
     // From here on the buyer has paid, so every refusal refunds the payment.
+    paymentConfirmed = true;
 
-    // 2. Validate the cart and the address
-    const parsed = parseOrderItems(orderData.orderItems);
-    if (parsed.error) {
-      return refuseAndRefund(res, 400, `${parsed.error}.`, razorpayPaymentId);
-    }
+    // 2. Check the cart, the address and the amount, take the stock and write
+    // the order (utils/paidCheckout.js, shared with the webhook).
+    const result = await fulfilPaidOrder({
+      user: req.user,
+      collectedPaise: razorpayOrder.amount,
+      paymentId: razorpayPaymentId,
+      orderData,
+    });
 
-    const { shippingAddress } = orderData;
-    const ownsAddress =
-      isObjectId(shippingAddress) &&
-      (await Address.exists({ _id: shippingAddress, user: req.user._id }));
-    if (!ownsAddress) {
-      return refuseAndRefund(res, 400, "The delivery address is not one of yours.", razorpayPaymentId);
-    }
-
-    // 2b. The demo shopper: same two rules as when the payment was started
-    if (
-      req.user.isDemo &&
-      (!razorpayIsInTestMode() ||
-        !(await onlySampleProducts(parsed.items.map((i) => i.product))))
-    ) {
-      return refuseAndRefund(res, 403, "The demo can only order the sample products.", razorpayPaymentId);
-    }
-
-    // 3. Price the cart on the server and compare it with what was collected
-    const priced = await priceOrderItems(parsed.items);
-    if (priced.error) {
-      return refuseAndRefund(res, priced.status, `${priced.error}.`, razorpayPaymentId);
-    }
-
-    if (Number(razorpayOrder.amount) !== toPaise(priced.totalPrice)) {
-      console.error(
-        `Payment amount mismatch for ${razorpayPaymentId}: collected ${razorpayOrder.amount} paise, order is ${toPaise(priced.totalPrice)} paise`
-      );
+    if (result.refusal) {
       return refuseAndRefund(
         res,
-        400,
-        "The amount paid does not match the order total.",
-        razorpayPaymentId
+        result.refusal.status,
+        result.refusal.message,
+        razorpayPaymentId,
+        razorpayOrderId
       );
     }
 
-    // 4. Atomically reserve stock
-    const stock = await reserveStock(priced.lines);
-    if (stock.error) {
-      return refuseAndRefund(res, 400, `${stock.error}.`, razorpayPaymentId);
-    }
-    reserved = stock.taken;
-
-    // 5. Create the order, seller orders and payment records
-    const { order: createdOrder, transaction } = await placeOrder({
-      user: req.user,
-      priced,
-      shippingAddress,
-      paymentMethod: PAYMENT_ONLINE,
-      payment: { paymentId: razorpayPaymentId },
-    });
-    reserved = [];
-
-    // 6. Send confirmation email
-    try {
-      const user = await User.findById(req.user._id).select("name email");
-      if (user?.email) {
-        const { subject, html } = orderConfirmationEmail(createdOrder, user.name);
-        sendEmailInBackground(user.email, subject, html, "Order confirmation email");
+    if (result.duplicate) {
+      // The webhook (or a second click) placed it a moment earlier.
+      if (result.duplicate.user.toString() !== req.user._id.toString()) {
+        return res.status(403).json({ success: false, message: "Not authorized for this payment" });
       }
-    } catch (emailErr) {
-      console.error("Order confirmation email failed:", emailErr.message);
+      await closeCheckout({ razorpayOrderId }, "ordered", { paymentId: razorpayPaymentId, order: result.duplicate.order });
+      return res.status(200).json({
+        success: true,
+        message: "Payment already processed",
+        order: result.duplicate.order,
+        transactionId: result.duplicate._id,
+      });
     }
+
+    await closeCheckout({ razorpayOrderId }, "ordered", {
+      paymentId: razorpayPaymentId,
+      order: result.order._id,
+    });
 
     res.json({
       success: true,
       message: "Payment verified and order created",
-      order: createdOrder,
-      transactionId: transaction._id,
+      order: result.order,
+      transactionId: result.transaction._id,
     });
   } catch (error) {
     console.error("Verify and create order error:", error);
-    await releaseStock(reserved);
 
-    // Two requests raced for the same payment and the other one won: the
-    // order exists, so this is not a failure and nothing must be refunded.
-    if (error?.code === 11000 && isNonEmptyString(razorpayPaymentId)) {
-      const winner = await Transaction.findOne({
-        paymentId: razorpayPaymentId,
-        user: req.user._id,
-      }).catch(() => null);
-      if (winner) {
-        return res.status(200).json({
-          success: true,
-          message: "Payment already processed",
-          order: winner.order,
-          transactionId: winner._id,
-        });
-      }
+    // Something unexpected broke after the money was taken. The order was
+    // not written (placeOrder removes a half-written one), so the payment is
+    // sent back rather than leaving the buyer to ask for it.
+    if (paymentConfirmed) {
+      return refuseAndRefund(
+        res,
+        500,
+        "Something went wrong while saving your order.",
+        razorpayPaymentId,
+        razorpayOrderId
+      );
     }
 
+    // The payment could not even be checked. With the webhook set up, Razorpay
+    // reports it separately and the order is placed (or refunded) from the
+    // saved checkout; without it, a person has to look.
     res.status(500).json({
       success: false,
-      message:
-        "Failed to create the order after payment. Contact support with your payment id for a refund.",
+      message: process.env.RAZORPAY_WEBHOOK_SECRET
+        ? "We could not confirm your payment just now. If money was taken, your order is placed, or the payment refunded, automatically within a few minutes: check My Orders."
+        : "We could not confirm your payment. If money was taken, contact us with your payment id and it will be refunded.",
     });
   }
 };
@@ -297,8 +273,7 @@ export const getTransactionById = async (req, res) => {
 
     res.json({ success: true, transaction });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to get transaction" });
+    serverError(res, error, "Failed to get transaction");
   }
 };
 
@@ -309,16 +284,21 @@ export const getAllTransactions = async (req, res) => {
     const limit = Math.min(parseInt(req.query.limit) || 25, 100);
     const skip = (page - 1) * limit;
 
-    const [transactions, total] = await Promise.all([
-      Transaction.find()
+    const filter = TRANSACTION_STATUSES.includes(req.query.status) ? { status: req.query.status } : {};
+
+    const [transactions, total, sums] = await Promise.all([
+      Transaction.find(filter)
+        .select("-rawResponse")
         .populate([
-          { path: "order", select: "totalPrice isPaid orderStatus paidAt" },
+          { path: "order", select: "totalPrice isPaid paidAt paymentMethod" },
           { path: "user", select: "name email" },
         ])
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit),
-      Transaction.countDocuments(),
+      Transaction.countDocuments(filter),
+      // Money in by status, over every payment (not only this page).
+      Transaction.aggregate([{ $group: { _id: "$status", amount: { $sum: "$amount" }, count: { $sum: 1 } } }]),
     ]);
 
     res.json({
@@ -327,10 +307,35 @@ export const getAllTransactions = async (req, res) => {
       total,
       page,
       totalPages: Math.ceil(total / limit),
+      summary: Object.fromEntries(sums.map((s) => [s._id, { amount: s.amount, count: s.count }])),
     });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to get transactions" });
+    serverError(res, error, "Failed to get transactions");
+  }
+};
+
+// Online checkouts that need a person (Admin): a refund Razorpay refused, or a
+// payment the webhook reported that has not been settled after a while.
+// ?all=1 lists every checkout that was paid, newest first.
+export const getCheckoutIssues = async (req, res) => {
+  try {
+    const showAll = req.query.all === "1";
+    const filter = showAll
+      ? { status: { $ne: "started" } }
+      : {
+          $or: [
+            { status: "refund_failed" },
+            { status: { $in: ["paid", "settling"] }, paidAt: { $lt: new Date(Date.now() - 10 * 60 * 1000) } },
+          ],
+        };
+    const checkouts = await Checkout.find(filter)
+      .select("razorpayOrderId user amount amountPaid status paymentId paidAt order note attempts createdAt updatedAt")
+      .populate({ path: "user", select: "name email" })
+      .sort({ updatedAt: -1 })
+      .limit(50);
+    res.json({ success: true, checkouts });
+  } catch (error) {
+    serverError(res, error, "Failed to get checkouts");
   }
 };
 
@@ -343,8 +348,7 @@ export const deleteTransaction = async (req, res) => {
     await Transaction.findByIdAndDelete(id);
     res.json({ success: true, message: "Transaction deleted successfully" });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to delete transaction" });
+    serverError(res, error, "Failed to delete transaction");
   }
 };
 
@@ -357,8 +361,7 @@ export const getAllUserTransactions = async (req, res) => {
     ]);
     res.json({ success: true, transactions });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to get user transactions" });
+    serverError(res, error, "Failed to get user transactions");
   }
 };
 
@@ -372,8 +375,7 @@ export const getUserTransactions = async (req, res) => {
     ]);
     res.json({ success: true, transactions });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to get user transactions" });
+    serverError(res, error, "Failed to get user transactions");
   }
 };
 
@@ -393,8 +395,7 @@ export const updateTransactionStatus = async (req, res) => {
     await transaction.save();
     res.json({ success: true, message: "Transaction status updated successfully", transaction });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to update transaction status" });
+    serverError(res, error, "Failed to update transaction status");
   }
 };
 
@@ -410,7 +411,6 @@ export const getSellerTransactions = async (req, res) => {
     }, 0);
     res.json({ success: true, transactions, totalSales });
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Failed to get seller transactions" });
+    serverError(res, error, "Failed to get seller transactions");
   }
 };

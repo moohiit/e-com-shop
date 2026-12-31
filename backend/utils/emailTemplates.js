@@ -229,3 +229,21 @@ export const sellerApplicationStatusEmail = (userName, status, businessName, adm
     html: baseTemplate(`Application ${status}`, content),
   };
 };
+
+// ─── Payment refunded, no order ───
+// Sent when a payment went through but no order could be placed from it (for
+// example the browser was closed and an item sold out in the meantime).
+export const paymentRefundedEmail = (userName, amountPaise, reason, paymentId) => {
+  const amount = typeof amountPaise === "number" ? formatCurrency(amountPaise / 100) : "your payment";
+  const content = `
+    <p>Hi ${escapeHtml(userName)},</p>
+    <p>We received ${amount} from you but could not place the order: ${escapeHtml(reason)}</p>
+    <p style="background-color:#dbeafe; padding:12px; border-radius:6px;">The full amount is being refunded to the way you paid. Refunds usually show within 5 to 7 working days.</p>
+    <p style="color:#64748b; font-size:13px;">Payment reference: ${escapeHtml(paymentId)}</p>
+  `;
+
+  return {
+    subject: "Your ShopEase payment is being refunded",
+    html: baseTemplate("Payment refunded", content),
+  };
+};

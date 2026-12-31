@@ -5,6 +5,7 @@ import http from 'http';
 import app from './app.js';
 import connectDB from './config/db.js';
 import { setupSocket } from './config/socket.js';
+import { startCheckoutSweeper } from './utils/paidCheckout.js';
 import path from 'path';
 import express from 'express';
 
@@ -23,6 +24,8 @@ const startServer = async () => {
   server.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);
   });
+  // Online payments the browser never reported (see utils/paidCheckout.js).
+  startCheckoutSweeper();
 };
 
 startServer();

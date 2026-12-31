@@ -42,6 +42,11 @@ app.use(
     },
   })
 );
+// Razorpay's webhook is checked against the exact bytes it signed, so it is
+// read as raw bytes, before the JSON parser below would turn them into an object.
+import { razorpayWebhook } from './controllers/razorpayWebhookController.js';
+app.post('/api/payments/razorpay-webhook', express.raw({ type: '*/*', limit: '1mb' }), razorpayWebhook);
+
 app.use(express.json({ limit: '1mb' }));
 app.use(urlencoded({ extended: true, limit: '1mb' }))
 app.use(stripMongoOperators);
