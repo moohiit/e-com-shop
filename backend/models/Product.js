@@ -149,11 +149,10 @@ productSchema.virtual("taxAmount").get(function () {
 
 /* ---------- Hooks ---------- */
 // Auto-generate slug if missing or name changed
-productSchema.pre("save", function (next) {
+productSchema.pre("save", function () {
   if (!this.slug || this.isModified("name")) {
     this.slug = slugify(this.name, { lower: true });
   }
-  next();
 });
 
 // Demo drafts are left out of every query unless the query asks about

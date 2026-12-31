@@ -40,12 +40,10 @@ const userSchema = new mongoose.Schema(
 );
 
 // Instance method to hash password before saving
-userSchema.pre("save", async function (next) {
-  if (!this.isModified("password")) {
-    return next();
-  }
+// (Mongoose 9: hooks are plain or async functions, with no next().)
+userSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
   this.password = await bcrypt.hash(this.password, 10);
-  next();
 });
 
 // Instance method to compare password
