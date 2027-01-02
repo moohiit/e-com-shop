@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { razorpayInstance } from "../config/razorpay.js";
 import Address from "../models/Address.js";
 import Checkout from "../models/Checkout.js";
+import Order from "../models/Order.js";
 import Transaction from "../models/Transaction.js";
 import SellerTransaction from "../models/SellerTransaction.js";
 import { isObjectId } from "../utils/validate.js";
@@ -336,6 +337,55 @@ export const getCheckoutIssues = async (req, res) => {
     res.json({ success: true, checkouts });
   } catch (error) {
     serverError(res, error, "Failed to get checkouts");
+  }
+};
+
+// Refunds of cancelled or returned items that need a person (Admin): one
+// Razorpay refused, or one that was started and never finished because the
+// server stopped half way. ?all=1 lists the latest item refunds of every kind.
+const STUCK_REFUND_MS = 10 * 60 * 1000;
+export const getRefundIssues = async (req, res) => {
+  try {
+    const showAll = req.query.all === "1";
+    const stuckBefore = new Date(Date.now() - STUCK_REFUND_MS);
+    const needsLook = (refund) =>
+      refund?.status === "failed" || (refund?.status === "pending" && refund.at < stuckBefore);
+
+    const orders = await Order.find(
+      showAll
+        ? { "orderItems.refund.status": { $exists: true } }
+        : {
+            $or: [
+              { "orderItems.refund.status": "failed" },
+              { orderItems: { $elemMatch: { "refund.status": "pending", "refund.at": { $lt: stuckBefore } } } },
+            ],
+          }
+    )
+      .select("user orderItems paymentMethod updatedAt")
+      .populate({ path: "user", select: "name email" })
+      .sort({ updatedAt: -1 })
+      .limit(50)
+      .lean();
+
+    const refunds = [];
+    for (const order of orders) {
+      for (const item of order.orderItems) {
+        if (!item.refund?.status || (!showAll && !needsLook(item.refund))) continue;
+        refunds.push({
+          order: order._id,
+          user: order.user,
+          paymentMethod: order.paymentMethod,
+          product: item.product,
+          name: item.name,
+          reason: item.cancellationReason,
+          ...item.refund,
+        });
+      }
+    }
+    refunds.sort((a, b) => new Date(b.at) - new Date(a.at));
+    res.json({ success: true, refunds: refunds.slice(0, 50) });
+  } catch (error) {
+    serverError(res, error, "Failed to get refunds");
   }
 };
 

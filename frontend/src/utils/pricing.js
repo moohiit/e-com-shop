@@ -65,6 +65,29 @@ export const calculateCartPricing = (cartItems = []) => {
   };
 };
 
+// What a product card, page or cart line shows next to the price. Only for
+// display: what is charged comes from the server.
+//   price      what the buyer pays for one (finalPrice, tax included)
+//   listPrice  the price before the discount, with tax on the same basis.
+//              Tax is charged on the discounted price, so comparing price
+//              with the untaxed basePrice made a 10% discount with 18% tax
+//              look like a price rise (list 1,899, shown 2,016.74).
+//   discountPct, youSave  only when price really is below listPrice
+export const displayPricing = (item) => {
+  const { basePrice, finalPrice } = perUnit(item);
+  const taxPercentage = Number(item?.taxPercentage) || 0;
+  const listPrice = round2(basePrice * (1 + taxPercentage / 100));
+  const saving = round2(listPrice - finalPrice);
+  const hasDiscount = saving >= 0.01 && listPrice > 0;
+  return {
+    price: finalPrice,
+    listPrice,
+    hasDiscount,
+    discountPct: hasDiscount ? Math.round((saving / listPrice) * 100) : 0,
+    youSave: hasDiscount ? saving : 0,
+  };
+};
+
 // Per-line numbers, used by cart/review rendering.
 export const calculateLinePricing = (item) => {
   const { basePrice, discountAmount, taxAmount, finalPrice } = perUnit(item);

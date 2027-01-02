@@ -22,6 +22,7 @@ import { toast } from "react-hot-toast";
 import {
   calculateCartPricing,
   calculateLinePricing,
+  displayPricing,
   FREE_SHIPPING_THRESHOLD,
   FLAT_SHIPPING_FEE,
 } from "../../utils/pricing";
@@ -201,8 +202,7 @@ function Cart() {
           <div className="lg:col-span-8 space-y-4">
             {cartItems.map((item) => {
               const { itemTotal } = calculateLinePricing(item);
-              const unitFinal = Number(item.finalPrice ?? item.basePrice ?? 0);
-              const hasDiscount = (item.discountPercentage || 0) > 0;
+              const { price: unitFinal, listPrice, hasDiscount, discountPct } = displayPricing(item);
 
               return (
                 <div
@@ -255,11 +255,13 @@ function Cart() {
                         {hasDiscount && (
                           <>
                             <span className="text-xs text-gray-400 line-through">
-                              {formatINR((item.basePrice || 0))}
+                              {formatINR(listPrice)}
                             </span>
-                            <span className="text-xs font-semibold text-green-600 dark:text-green-400">
-                              {Math.round(item.discountPercentage)}% off
-                            </span>
+                            {discountPct > 0 && (
+                              <span className="text-xs font-semibold text-green-600 dark:text-green-400">
+                                {discountPct}% off
+                              </span>
+                            )}
                           </>
                         )}
                       </div>

@@ -1,5 +1,7 @@
 import mongoose from "mongoose";
 
+export const REFUND_STATUSES = ["pending", "refunded", "failed"];
+
 const orderSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
@@ -38,6 +40,22 @@ const orderSchema = new mongoose.Schema(
         carrier: { type: String, trim: true, maxlength: 40 },
         trackingNumber: { type: String, trim: true, maxlength: 40 },
         shippedAt: { type: Date },
+        // The money sent back for this item, when it was cancelled or returned
+        // on a paid order (utils/cancelOrderLine.js). Absent when nothing was
+        // due, for example a cash-on-delivery item cancelled before delivery.
+        //   pending   the refund was started; if it stays here the server
+        //             stopped half way, and the admin Payments page shows it
+        //   refunded  Razorpay (or, for cash on delivery, the bank-transfer
+        //             queue) has it
+        //   failed    Razorpay refused it: a person must send it by hand
+        refund: {
+          status: { type: String, enum: REFUND_STATUSES },
+          amount: { type: Number },
+          refundId: { type: String },
+          method: { type: String }, // original_payment | bank_transfer
+          note: { type: String, maxlength: 300 }, // why it failed
+          at: { type: Date },
+        },
       },
     ],
 

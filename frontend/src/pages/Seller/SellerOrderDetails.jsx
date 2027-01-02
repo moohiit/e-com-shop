@@ -226,12 +226,21 @@ function SellerOrderDetails() {
 
   const handleCancel = async () => {
     try {
-      await cancelItem({
+      const result = await cancelItem({
         id: order._id,
         productId: selectedItem.product?._id || selectedItem.product,
         reason: cancelReason,
       }).unwrap();
-      toast.success("Item cancelled");
+      // A buyer who paid online is refunded as the item is cancelled.
+      const refund = result?.refund;
+      if (refund?.refunded) {
+        toast.success(`Item cancelled. ${formatINR(refund.amount)} is being refunded to the buyer.`, { duration: 6000 });
+      } else if (refund) {
+        toast.success("Item cancelled");
+        toast.error(`The refund to the buyer failed: ${refund.message}`, { duration: 8000 });
+      } else {
+        toast.success("Item cancelled");
+      }
       setSelectedItem(null);
       setCancelReason("");
       refetch();

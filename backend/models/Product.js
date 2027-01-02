@@ -168,7 +168,10 @@ productSchema.pre(
   ["find", "findOne", "countDocuments", "distinct", "findOneAndUpdate", "findOneAndDelete"],
   hideDemoDrafts
 );
+// The same for an aggregation, unless its first stage matches on isDemoDraft.
 productSchema.pre("aggregate", function () {
+  const first = this.pipeline()[0]?.$match;
+  if (first && Object.hasOwn(first, "isDemoDraft")) return;
   this.pipeline().unshift({ $match: { isDemoDraft: { $ne: true } } });
 });
 

@@ -1,10 +1,8 @@
 import mongoose from "mongoose";
 import Return from "../models/Return.js";
 import Order from "../models/Order.js";
-import SellerOrder from "../models/SellerOrder.js";
-import Product from "../models/Product.js";
 import User from "../models/User.js";
-import { processRefund } from "./refundController.js";
+import { cancelOrderLine } from "../utils/cancelOrderLine.js";
 import { sendEmailInBackground } from "../utils/notify.js";
 import { isDemoUserId, refuseDemo } from "../demo/guard.js";
 import { orderCancelledEmail } from "../utils/emailTemplates.js";
@@ -156,83 +154,73 @@ export const approveReturn = async (req, res) => {
       return res.status(400).json({ success: false, message: "Return request is not pending." });
     }
 
-    // Process refund (seller is the actor — they own this return)
-    const refundResult = await processRefund(
-      returnRequest.order,
-      returnRequest.refundAmount,
-      req.user
+    // Claim the return: only the request that moves it out of Pending goes
+    // on, so a double click cannot refund or restock it twice. "Approved"
+    // means approved with the refund not (yet) through.
+    const claimed = await Return.findOneAndUpdate(
+      { _id: returnRequest._id, seller: req.user._id, status: "Pending" },
+      { $set: { status: "Approved", sellerNote: sellerNote || "", resolvedAt: new Date() } },
+      { returnDocument: "after" }
     );
-
-    if (!refundResult.success) {
-      return res.status(400).json({
-        success: false,
-        message: `Refund failed: ${refundResult.message}`,
-      });
+    if (!claimed) {
+      return res.status(400).json({ success: false, message: "Return request is not pending." });
     }
 
-    returnRequest.status = "Refunded";
-    returnRequest.refundId = refundResult.refundId;
-    returnRequest.sellerNote = sellerNote || "";
-    returnRequest.resolvedAt = new Date();
-    await returnRequest.save();
-
-    // Update order item status to Cancelled (returned)
-    const order = await Order.findById(returnRequest.order);
-    if (order) {
-      const orderItem = order.orderItems.find(
-        (item) => item.product.toString() === returnRequest.product.toString()
+    // The item goes back to the seller's stock and the buyer is refunded
+    // (seller is the actor — they own this return).
+    const cancelled = await cancelOrderLine({
+      orderId: claimed.order,
+      productId: claimed.product,
+      reason: `Return approved: ${claimed.reason}`,
+      delivered: true,
+      refund: { amount: claimed.refundAmount, actor: req.user },
+    });
+    if (!cancelled) {
+      // The item is not in the order as a delivered item any more (or the
+      // order is gone). Nothing was refunded or restocked: undo the claim.
+      await Return.updateOne(
+        { _id: claimed._id, status: "Approved" },
+        { $set: { status: "Pending" }, $unset: { resolvedAt: 1 } }
       );
-      if (orderItem) {
-        orderItem.isCancelled = true;
-        orderItem.cancelledAt = new Date();
-        orderItem.cancellationReason = `Return approved: ${returnRequest.reason}`;
-        orderItem.orderStatus = "Cancelled";
-        await order.save();
-      }
-
-      // Update seller order
-      const sellerOrder = await SellerOrder.findOne({
-        order: order._id,
-        seller: returnRequest.seller,
+      return res.status(409).json({
+        success: false,
+        message: "This item is no longer a delivered item of its order, so it cannot be refunded here.",
       });
-      if (sellerOrder) {
-        const sellerItem = sellerOrder.items.find(
-          (item) => item.product.toString() === returnRequest.product.toString()
-        );
-        if (sellerItem) {
-          sellerItem.isCancelled = true;
-          sellerItem.cancelledAt = new Date();
-          sellerItem.cancellationReason = `Return approved: ${returnRequest.reason}`;
-          sellerItem.orderStatus = "Cancelled";
-          await sellerOrder.save();
-        }
-      }
-
-      // Restore product stock
-      const product = await Product.findById(returnRequest.product);
-      if (product) {
-        product.stock += returnRequest.quantity;
-        await product.save();
-      }
-
-      // Send email to buyer
-      try {
-        const buyer = await User.findById(returnRequest.user).select("name email");
-        if (buyer?.email) {
-          const { subject, html } = orderCancelledEmail(
-            order,
-            buyer.name,
-            returnRequest.itemName,
-            `Return approved — refund of ₹${returnRequest.refundAmount.toFixed(2)} will be processed`
-          );
-          sendEmailInBackground(buyer.email, subject, html, "Return approval email");
-        }
-      } catch (emailErr) {
-        console.error("Return approval email failed:", emailErr.message);
-      }
     }
 
-    res.json({ success: true, returnRequest, message: "Return approved and refund processed." });
+    if (cancelled.refund.refunded) {
+      claimed.status = "Refunded";
+      claimed.refundId = cancelled.refund.refundId;
+      await claimed.save();
+    }
+
+    // Send email to buyer. The return stands either way; a refund Razorpay
+    // refused is sent by hand (the admin Payments page lists it).
+    try {
+      const buyer = await User.findById(claimed.user).select("name email");
+      if (buyer?.email) {
+        const { subject, html } = orderCancelledEmail(
+          cancelled.order,
+          buyer.name,
+          claimed.itemName,
+          `Return approved — refund of ₹${claimed.refundAmount.toFixed(2)} will be processed`
+        );
+        sendEmailInBackground(buyer.email, subject, html, "Return approval email");
+      }
+    } catch (emailErr) {
+      console.error("Return approval email failed:", emailErr.message);
+    }
+
+    if (!cancelled.refund.refunded) {
+      return res.status(502).json({
+        success: false,
+        returnRequest: claimed,
+        refund: cancelled.refund,
+        message: `The return is approved and the item is back in stock, but the refund failed: ${cancelled.refund.message}`,
+      });
+    }
+
+    res.json({ success: true, returnRequest: claimed, message: "Return approved and refund processed." });
   } catch (err) {
     serverError(res, err);
   }

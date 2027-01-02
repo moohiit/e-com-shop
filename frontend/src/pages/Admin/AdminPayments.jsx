@@ -5,6 +5,7 @@ import { CheckCircle2, AlertTriangle, RotateCcw, XCircle, ShieldCheck } from "lu
 import {
   useGetAllTransactionsQuery,
   useGetCheckoutIssuesQuery,
+  useGetRefundIssuesQuery,
 } from "../../features/transaction/transactionApi";
 import { useIsDemo } from "../../features/demo/demo";
 import DemoNote from "../../components/common/DemoNote";
@@ -108,6 +109,82 @@ const NeedsAttention = () => {
   );
 };
 
+// Refunds of single items, sent when an item is cancelled (by the buyer or the
+// seller) or a return is approved. Kept on the order item (refund.status).
+const REFUND_LABEL = {
+  failed: {
+    title: "Refund refused",
+    help: "The refund did not go through. The item is cancelled and back in stock; send the money from the Razorpay dashboard.",
+  },
+  pending: {
+    title: "Refund unfinished",
+    help: "The refund was started but the server stopped before Razorpay answered. Check the payment in the Razorpay dashboard before refunding it by hand.",
+  },
+  refunded: { title: "Refunded", help: "" },
+};
+
+const ItemRefunds = () => {
+  const [all, setAll] = useState(false);
+  const { data, isLoading, isError, error } = useGetRefundIssuesQuery({ all });
+  const refunds = data?.refunds || [];
+
+  return (
+    <Card className="p-4 mb-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <h2 className="font-semibold text-gray-900 dark:text-white">
+          {all ? "Item refunds (latest)" : "Item refunds that need a look"}
+        </h2>
+        <button onClick={() => setAll((v) => !v)} className="text-sm text-blue-600 dark:text-blue-400 hover:underline">
+          {all ? "Show only problems" : "Show every item refund"}
+        </button>
+      </div>
+      {isLoading ? (
+        <Loading />
+      ) : isError ? (
+        <ErrorNote error={error} />
+      ) : refunds.length === 0 ? (
+        <p className="flex items-center gap-2 text-sm text-green-700 dark:text-green-400">
+          <ShieldCheck size={18} aria-hidden="true" />
+          {all ? "No item has been refunded yet." : "Nothing needs a look: every cancelled or returned item was refunded."}
+        </p>
+      ) : (
+        <ul className="divide-y divide-gray-100 dark:divide-gray-700">
+          {refunds.map((r) => {
+            const label = REFUND_LABEL[r.status] || { title: r.status, help: "" };
+            return (
+              <li key={`${r.order}-${r.product}`} className="py-3 text-sm flex flex-col sm:flex-row sm:items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusPill status={r.status} label={label.title} />
+                    <span className="font-semibold">{typeof r.amount === "number" ? formatINR(r.amount) : "—"}</span>
+                    <span className="text-gray-500 truncate">{r.user?.name || "Unknown buyer"}</span>
+                  </div>
+                  <p className="text-xs text-gray-600 dark:text-gray-300 mt-1 truncate">
+                    {r.name}
+                    {r.method === "bank_transfer" && " · cash on delivery, owed by bank transfer"}
+                  </p>
+                  {label.help && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{label.help}</p>}
+                  {r.note && <p className="text-xs text-gray-600 dark:text-gray-300 mt-1">Reason: {r.note}</p>}
+                </div>
+                <div className="text-xs text-gray-500 sm:text-right shrink-0 space-y-0.5">
+                  {r.refundId && <p className="font-mono break-all">{r.refundId}</p>}
+                  {r.at && <p>{format(new Date(r.at), "d MMM yyyy, HH:mm")}</p>}
+                  <Link
+                    to={`/admin/orders?q=${shortOrderId(r.order)}`}
+                    className="font-mono text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    #{shortOrderId(r.order)}
+                  </Link>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+};
+
 export default function AdminPayments() {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
@@ -163,6 +240,7 @@ export default function AdminPayments() {
       </div>
 
       <NeedsAttention />
+      <ItemRefunds />
 
       <div className="mb-4">
         <FilterTabs

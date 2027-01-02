@@ -10,6 +10,7 @@ import {
   deleteTransaction,
   getSellerTransactions,
   getCheckoutIssues,
+  getRefundIssues,
 } from "../controllers/transactionController.js";
 import { protect, isAdmin, isSellerOrAdmin } from "../middleware/authMiddleware.js";
 
@@ -29,6 +30,7 @@ router.route("/").get(getAllUserTransactions);
 router.route("/seller-transactions").get(isSellerOrAdmin, getSellerTransactions);
 router.route("/admin").get(isAdmin, getAllTransactions);
 router.route("/admin/checkouts").get(isAdmin, getCheckoutIssues);
+router.route("/admin/refunds").get(isAdmin, getRefundIssues);
 router.route("/user/:userId").get(isAdmin, getUserTransactions);
 router.route("/:id/status").put(isAdmin, updateTransactionStatus);
 

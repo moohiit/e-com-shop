@@ -4,7 +4,7 @@ import Product from "../models/Product.js";
 import User from "../models/User.js";
 import { sendEmailInBackground } from "../utils/notify.js";
 import { orderConfirmationEmail, orderCancelledEmail } from "../utils/emailTemplates.js";
-import { processRefund } from "./refundController.js";
+import { cancelOrderLine, cancellationRefund, paidOnline } from "../utils/cancelOrderLine.js";
 import Address from "../models/Address.js";
 import { isObjectId } from "../utils/validate.js";
 import {
@@ -340,62 +340,21 @@ export const cancelOrderItem = async (req, res) => {
       });
     }
 
-    // Update order item status
-    orderItem.cancellationReason = reason;
-    orderItem.isCancelled = true;
-    orderItem.cancelledAt = new Date();
-    orderItem.orderStatus = "Cancelled";
-
-    // Restore product stock
-    const product = await Product.findById(productId);
-    if (product) {
-      product.stock += orderItem.quantity;
-      await product.save();
-    }
-
-    // Update corresponding SellerOrder item
-    const sellerOrder = await SellerOrder.findOne({
-      order: order._id,
-      seller: orderItem.seller,
+    // Cancels, restocks and, for a paid online order, refunds the item (and
+    // the shipping fee when it was the last one left). Claimed in one step,
+    // so a second click cannot do any of it again.
+    const cancelled = await cancelOrderLine({
+      orderId: order._id,
+      productId: orderItem.product,
+      reason,
+      owner: { user: req.user._id },
+      refund: paidOnline(order) ? { amount: cancellationRefund, actor: req.user } : null,
     });
-    
-    if (sellerOrder) {
-      const sellerOrderItem = sellerOrder.items.find(
-        (item) => item.product.toString() === productId
-      );
-      
-      if (sellerOrderItem) {
-        sellerOrderItem.cancellationReason = reason;
-        sellerOrderItem.isCancelled = true;
-        sellerOrderItem.cancelledAt = new Date();
-        sellerOrderItem.orderStatus = "Cancelled";
-        await sellerOrder.save();
-      }
-    }
-
-    await order.save();
-
-    // Auto-refund for paid online orders.
-    // Refund = item value (price * qty). If this cancellation is the LAST active
-    // item in the order, also refund the shipping charge (the order is fully cancelled).
-    let refundInfo = null;
-    if (order.isPaid && order.paymentMethod !== "Cash on Delivery") {
-      let refundAmount = orderItem.price * orderItem.quantity;
-      const stillActive = order.orderItems.some((it) => !it.isCancelled);
-      if (!stillActive) {
-        refundAmount += order.shippingPrice || 0;
-      }
-      refundAmount = +refundAmount.toFixed(2);
-      const result = await processRefund(order._id, refundAmount, req.user);
-      refundInfo = result.success
-        ? {
-            refunded: true,
-            refundId: result.refundId,
-            amount: refundAmount,
-            method: result.method || "original_payment",
-            message: result.message || "Refund will be credited to your original payment method within 5-7 business days.",
-          }
-        : { refunded: false, message: result.message };
+    if (!cancelled) {
+      return res.status(409).json({
+        success: false,
+        message: "This item has just been cancelled or has moved on. Refresh the page to see it.",
+      });
     }
 
     // Send cancellation email
@@ -403,7 +362,7 @@ export const cancelOrderItem = async (req, res) => {
       const user = await User.findById(req.user._id).select("name email");
       if (user?.email) {
         const { subject, html } = orderCancelledEmail(
-          order, user.name, orderItem.name, reason
+          cancelled.order, user.name, orderItem.name, reason
         );
         sendEmailInBackground(user.email, subject, html, "Cancellation email");
       }
@@ -414,8 +373,8 @@ export const cancelOrderItem = async (req, res) => {
     res.json({
       success: true,
       message: "Order item cancelled successfully",
-      order,
-      refund: refundInfo,
+      order: cancelled.order,
+      refund: cancelled.refund,
     });
   } catch (error) {
     serverError(res, error, "Failed to cancel order item");

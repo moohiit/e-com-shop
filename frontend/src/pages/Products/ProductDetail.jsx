@@ -35,7 +35,7 @@ import Rating from "../../components/common/Rating";
 import ReviewForm from "../../components/reviews/ReviewForm";
 import ReviewList from "../../components/reviews/ReviewList";
 import ProductCard from "../../components/products/ProductCard";
-import { FREE_SHIPPING_THRESHOLD } from "../../utils/pricing";
+import { FREE_SHIPPING_THRESHOLD, displayPricing } from "../../utils/pricing";
 import toast from "react-hot-toast";
 import { formatINR } from "../../utils/money";
 
@@ -50,6 +50,7 @@ const addToRecentlyViewed = (product) => {
       basePrice: product.basePrice,
       finalPrice: product.finalPrice,
       discountPercentage: product.discountPercentage,
+      taxPercentage: product.taxPercentage,
       images: product.images?.slice(0, 1),
       ratingsAverage: product.ratingsAverage,
     });
@@ -162,11 +163,14 @@ function ProductDetail() {
   const isOutOfStock = stock <= 0;
   const isLowStock = !isOutOfStock && stock <= (product.lowStockThreshold ?? 5);
 
-  const basePrice = Number(product.basePrice ?? 0);
-  const finalPrice =
-    Number(product.finalPrice ?? basePrice);
-  const discountPercentage = Math.round(product.discountPercentage || 0);
-  const youSave = Math.max(0, basePrice - finalPrice);
+  // List price with tax, compared with the price shown (see utils/pricing.js).
+  const {
+    price: finalPrice,
+    listPrice,
+    hasDiscount,
+    discountPct: discountPercentage,
+    youSave,
+  } = displayPricing(product);
   const freeShipping = finalPrice > FREE_SHIPPING_THRESHOLD;
 
   return (
@@ -339,14 +343,16 @@ function ProductDetail() {
                   <span className="text-3xl md:text-4xl font-bold text-gray-900 dark:text-white">
                     {formatINR(finalPrice)}
                   </span>
-                  {discountPercentage > 0 && basePrice > finalPrice && (
+                  {hasDiscount && (
                     <>
                       <span className="text-lg line-through text-gray-400 dark:text-gray-500">
-                        {formatINR(basePrice)}
+                        {formatINR(listPrice)}
                       </span>
-                      <span className="bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 text-sm font-bold px-2 py-0.5 rounded">
-                        {discountPercentage}% OFF
-                      </span>
+                      {discountPercentage > 0 && (
+                        <span className="bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 text-sm font-bold px-2 py-0.5 rounded">
+                          {discountPercentage}% OFF
+                        </span>
+                      )}
                     </>
                   )}
                 </div>

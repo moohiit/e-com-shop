@@ -12,6 +12,7 @@ import {
   orderCancelledEmail,
 } from "../utils/emailTemplates.js";
 import { serverError } from "../utils/http.js";
+import { cancelOrderLine, cancellationRefund, paidOnline } from "../utils/cancelOrderLine.js";
 
 // What a seller may set an item to here (cancelling has its own route).
 const SETTABLE_STATUSES = ["Processing", "Shipped", "Delivered"];
@@ -326,45 +327,36 @@ export const cancelSellerOrderItem = async (req, res) => {
       });
     }
 
-    // Update seller order item
-    orderItem.cancellationReason = reason;
-    orderItem.isCancelled = true;
-    orderItem.cancelledAt = new Date();
-    orderItem.orderStatus = "Cancelled";
-
-    // Restore product stock
-    const product = await Product.findById(productId);
-    if (product) {
-      product.stock += orderItem.quantity;
-      await product.save();
-    }
-
-    // Update corresponding main Order item
     const mainOrder = await Order.findById(sellerOrder.order);
-
-    if (mainOrder) {
-      const mainOrderItem = mainOrder.orderItems.find(
-        (item) => item.product.toString() === productId
-      );
-
-      if (mainOrderItem) {
-        mainOrderItem.cancellationReason = reason;
-        mainOrderItem.isCancelled = true;
-        mainOrderItem.cancelledAt = new Date();
-        mainOrderItem.orderStatus = "Cancelled";
-        await mainOrder.save();
-      }
+    if (!mainOrder) {
+      return res.status(404).json({ success: false, message: "Order not found" });
     }
 
-    await sellerOrder.save();
+    // The buyer paid for this item, so cancelling it refunds them exactly as
+    // their own cancellation would (utils/cancelOrderLine.js): the item, plus
+    // the shipping fee when it was the last one left. The claim is on the
+    // buyer's order, the same one their cancel button claims, so the two
+    // cannot both refund it.
+    const cancelled = await cancelOrderLine({
+      orderId: mainOrder._id,
+      productId: orderItem.product,
+      reason,
+      line: { seller: req.user._id },
+      refund: paidOnline(mainOrder) ? { amount: cancellationRefund, actor: req.user } : null,
+    });
+    if (!cancelled) {
+      return res.status(409).json({
+        success: false,
+        message: "This item has just been cancelled or has moved on. Refresh the page to see it.",
+      });
+    }
 
     // Send cancellation email to buyer
     try {
       const buyer = await User.findById(sellerOrder.user).select("name email");
       if (buyer?.email) {
-        const refreshedOrder = await Order.findById(sellerOrder.order);
         const { subject, html } = orderCancelledEmail(
-          refreshedOrder, buyer.name, orderItem.name, reason
+          cancelled.order, buyer.name, orderItem.name, reason
         );
         sendEmailInBackground(buyer.email, subject, html, "Cancellation email");
       }
@@ -375,7 +367,8 @@ export const cancelSellerOrderItem = async (req, res) => {
     res.json({
       success: true,
       message: "Order item cancelled successfully",
-      order: sellerOrder,
+      order: await SellerOrder.findById(sellerOrder._id),
+      refund: cancelled.refund,
     });
   } catch (error) {
     console.error("Cancel seller order item error:", error);

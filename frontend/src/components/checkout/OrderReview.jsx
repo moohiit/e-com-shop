@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import {
   calculateCartPricing,
   calculateLinePricing,
+  displayPricing,
 } from "../../utils/pricing";
 import {
   MapPin,
@@ -206,8 +207,7 @@ const OrderReview = ({ onBack, selectedAddress }) => {
       <div className="divide-y divide-gray-100 dark:divide-gray-800">
         {cartItems.map((item) => {
           const { itemTotal } = calculateLinePricing(item);
-          const unitPrice = Number(item.finalPrice ?? item.basePrice ?? 0);
-          const hasDiscount = (item.discountPercentage || 0) > 0;
+          const { price: unitPrice, discountPct } = displayPricing(item);
 
           return (
             <div key={item._id} className="flex gap-3 py-3 first:pt-0 last:pb-0">
@@ -224,9 +224,9 @@ const OrderReview = ({ onBack, selectedAddress }) => {
                   <span className="text-xs text-gray-500 dark:text-gray-400">
                     {formatINR(unitPrice)} x {item.quantity}
                   </span>
-                  {hasDiscount && (
+                  {discountPct > 0 && (
                     <span className="text-[11px] font-semibold text-green-600 dark:text-green-400">
-                      {Math.round(item.discountPercentage)}% off
+                      {discountPct}% off
                     </span>
                   )}
                 </div>

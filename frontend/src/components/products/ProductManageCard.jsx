@@ -1,6 +1,7 @@
 import { Pencil, Trash2 } from "lucide-react";
 import { PLACEHOLDER_IMAGE } from "../../utils/images";
 import { formatINR } from "../../utils/money";
+import { displayPricing } from "../../utils/pricing";
 
 /**
  * A product as one card, for the product tables of the seller and admin panels
@@ -16,7 +17,7 @@ export default function ProductManageCard({
   showSeller = false,
 }) {
   const image = product.images?.[0]?.imageUrl || PLACEHOLDER_IMAGE;
-  const discounted = Number(product.finalPrice) < Number(product.basePrice);
+  const { listPrice, hasDiscount: discounted } = displayPricing(product);
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-3 text-sm">
@@ -37,7 +38,7 @@ export default function ProductManageCard({
           <p className="mt-1">
             <span className="font-semibold">{formatINR(product.finalPrice)}</span>
             {discounted && (
-              <span className="ml-2 text-xs text-gray-400 line-through">{formatINR(product.basePrice)}</span>
+              <span className="ml-2 text-xs text-gray-400 line-through">{formatINR(listPrice)}</span>
             )}
           </p>
           <p className="text-xs text-gray-500 dark:text-gray-400 truncate">

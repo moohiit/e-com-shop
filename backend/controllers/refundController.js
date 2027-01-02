@@ -7,13 +7,22 @@ import { DEMO_PAYMENT_PREFIX } from "../demo/catalog.js";
  * Process a Razorpay refund for a given order item.
  * `actor` is the authenticated user requesting the refund — must be the
  * buyer who owns the order, an admin, or a seller of items in the order.
+ * `productId`, when given, is the item being refunded (see below).
  * Returns { success, refundId } or { success: false, message }.
  */
-export const processRefund = async (orderId, refundAmount, actor = null) => {
+export const processRefund = async (orderId, refundAmount, actor = null, { productId } = {}) => {
   try {
     const order = await Order.findById(orderId);
     if (!order) return { success: false, message: "Order not found" };
-    if (!order.isPaid) return { success: false, message: "Order is not paid" };
+    // A cash-on-delivery order is marked paid only once every item has been
+    // delivered, but the cash for one delivered item was collected at the
+    // door. That item can be refunded (returned) while another is still on
+    // its way.
+    const line = productId
+      ? order.orderItems.find((it) => it.product.toString() === String(productId))
+      : null;
+    const paidInCash = order.paymentMethod === "Cash on Delivery" && Boolean(line?.isDelivered);
+    if (!order.isPaid && !paidInCash) return { success: false, message: "Order is not paid" };
 
     // Authorization: actor must be buyer / admin / a seller in this order
     if (actor) {

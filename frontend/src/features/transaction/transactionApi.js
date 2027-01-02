@@ -42,6 +42,15 @@ export const transactionApiSlice = apiSlice.injectEndpoints({
       }),
       providesTags: ["Transaction"],
     }),
+    // Refunds of cancelled or returned items that need a person; { all: true }
+    // lists the latest item refunds of every kind
+    getRefundIssues: builder.query({
+      query: ({ all = false } = {}) => ({
+        url: "/transactions/admin/refunds",
+        params: all ? { all: 1 } : {},
+      }),
+      providesTags: ["Transaction", "Order"],
+    }),
     updateTransactionStatus: builder.mutation({
       query: ({ id, status }) => ({
         url: `/transactions/${id}/status`,
@@ -77,6 +86,7 @@ export const {
   useGetAllUserTransactionsQuery,
   useGetAllTransactionsQuery,
   useGetCheckoutIssuesQuery,
+  useGetRefundIssuesQuery,
   useUpdateTransactionStatusMutation,
   useDeleteTransactionMutation,
   useGetUserTransactionsQuery,

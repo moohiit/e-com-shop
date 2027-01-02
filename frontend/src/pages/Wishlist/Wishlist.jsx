@@ -15,6 +15,7 @@ import { Link } from "react-router-dom";
 import { Loader2, Heart } from "lucide-react";
 import { PLACEHOLDER_IMAGE } from "../../utils/images";
 import { formatINR } from "../../utils/money";
+import { displayPricing } from "../../utils/pricing";
 
 function Wishlist() {
   const dispatch = useDispatch();
@@ -108,11 +109,7 @@ function Wishlist() {
 
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6">
         {wishlist.map((item) => {
-          const finalPrice =
-            item.finalPrice ||
-            item.basePrice *
-              (1 - item.discountPercentage / 100) *
-              (1 + item.taxPercentage / 100);
+          const { price: finalPrice, listPrice, hasDiscount, discountPct } = displayPricing(item);
 
           return (
             <div
@@ -144,17 +141,19 @@ function Wishlist() {
                 )}
 
                 <div className="flex justify-between items-center mb-4">
-                  {item.discountPercentage > 0 ? (
+                  {hasDiscount ? (
                     <div className="flex gap-2 items-center">
                       <span className="text-lg font-bold text-red-500">
                         {formatINR(finalPrice)}
                       </span>
                       <span className="text-sm text-gray-500 line-through">
-                        {formatINR(item.basePrice)}
+                        {formatINR(listPrice)}
                       </span>
-                      <span className="text-xs bg-red-100 text-red-800 px-1.5 py-0.5 rounded">
-                        {Math.round(item.discountPercentage)}% OFF
-                      </span>
+                      {discountPct > 0 && (
+                        <span className="text-xs bg-red-100 text-red-800 px-1.5 py-0.5 rounded">
+                          {discountPct}% OFF
+                        </span>
+                      )}
                     </div>
                   ) : (
                     <span className="text-lg font-bold">

@@ -655,7 +655,9 @@ function OrderDetails() {
                                 <IndianRupee size={11} className="inline -mt-0.5" /> Refund: {formatINR(lineTotal)}
                               </p>
                               <p className="text-gray-500 dark:text-gray-400 mt-0.5">
-                                {isCOD
+                                {item.refund?.status === "failed"
+                                  ? "The automatic refund did not go through. It is recorded, and our team will send it to you by hand."
+                                  : isCOD
                                   ? "Will be credited to your bank account within 5-7 business days."
                                   : "Will be credited to your original payment method within 5-7 business days."}
                               </p>

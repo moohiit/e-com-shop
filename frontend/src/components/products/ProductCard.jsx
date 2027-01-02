@@ -10,7 +10,7 @@ import {
   selectWishlistItems,
 } from "../../features/wishlist/wishlistSlice";
 import { toast } from "react-hot-toast";
-import { FREE_SHIPPING_THRESHOLD } from "../../utils/pricing";
+import { FREE_SHIPPING_THRESHOLD, displayPricing } from "../../utils/pricing";
 import { PLACEHOLDER_IMAGE } from "../../utils/images";
 import { formatINR, formatINRWhole } from "../../utils/money";
 
@@ -25,10 +25,9 @@ const ProductCard = ({ product }) => {
   const isOutOfStock = stock <= 0;
   const isLowStock = !isOutOfStock && stock <= lowStockThreshold;
 
-  const basePrice = Number(product.basePrice ?? 0);
-  const finalPrice = Number(product.finalPrice ?? basePrice);
-  const discountPct = Number(product.discountPercentage ?? 0);
-  const youSave = Math.max(0, basePrice - finalPrice);
+  // The badge and the struck-through price appear only when the price shown
+  // really is lower than the list price (both with tax).
+  const { price: finalPrice, listPrice, hasDiscount, discountPct, youSave } = displayPricing(product);
 
   const rating = Number(product.ratingsAverage ?? 0);
   const numReviews = Number(product.numReviews ?? 0);
@@ -79,7 +78,7 @@ const ProductCard = ({ product }) => {
         {/* Discount badge */}
         {discountPct > 0 && !isOutOfStock && (
           <span className="absolute top-3 left-3 bg-gradient-to-r from-red-500 to-rose-600 text-white text-xs font-bold px-2.5 py-1 rounded-md shadow-md">
-            -{Math.round(discountPct)}%
+            -{discountPct}%
           </span>
         )}
 
@@ -172,10 +171,10 @@ const ProductCard = ({ product }) => {
           <span className="text-xl font-bold text-gray-900 dark:text-white">
             {formatINR(finalPrice)}
           </span>
-          {discountPct > 0 && basePrice > finalPrice && (
+          {hasDiscount && (
             <>
               <span className="text-sm text-gray-400 dark:text-gray-500 line-through">
-                {formatINR(basePrice)}
+                {formatINR(listPrice)}
               </span>
               <span className="text-xs font-semibold text-green-600 dark:text-green-400">
                 Save {formatINRWhole(youSave)}

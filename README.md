@@ -53,7 +53,8 @@ The pictures show the three demo accounts and the sample catalogue.
 ### Returns and refunds
 - Return request within 7 days of delivery
 - The seller approves or rejects; approval refunds through Razorpay and puts the stock back
-- Cancelling a paid item refunds it automatically
+- Cancelling a paid item refunds it automatically, whether the buyer or the seller cancels it; a double click or a buyer and seller cancelling at once refund and restock only once
+- A cash-on-delivery item can be returned and refunded as soon as it is delivered, even while another item of the order is still on its way
 
 ### Sellers
 - Seller application with admin review; approval upgrades the account
@@ -65,7 +66,7 @@ The pictures show the three demo accounts and the sample catalogue.
 ### Admins
 - Dashboard with totals for today, this month, this year and all time, revenue and sign-up charts
 - Users, products, categories and seller applications
-- Orders (search by order number, filter by item status and payment), returns across all sellers, and payments with totals and a list of payments that need a look (a refund Razorpay refused, or a paid checkout with no order)
+- Orders (search by order number, filter by item status and payment), returns across all sellers, and payments with totals and a list of payments that need a look (a refund Razorpay refused, or a paid checkout with no order), including refunds of cancelled or returned items that failed or never finished
 - The seller and admin screens work on a phone: tables become cards below tablet width
 
 ### Chat

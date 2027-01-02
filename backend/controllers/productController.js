@@ -26,27 +26,51 @@ const findForEditing = (id, user) =>
 const demoMayChange = (product, user) =>
   !user.isDemo || (product.isDemoDraft && product.seller.equals(user._id));
 
+// The price a shopper sees on a product card and pays: the Product model's
+// finalPrice (the discount first, then tax on the discounted price), worked
+// out by the database so the price filter and the price sorts compare that
+// number and not basePrice. With tax added, a product listed at 1,899 is shown
+// at 2,016.74, and a "below 2,000" filter used to include it.
+const SHOWN_PRICE = (() => {
+  const discounted = {
+    $multiply: [
+      { $ifNull: ["$basePrice", 0] },
+      { $subtract: [1, { $divide: [{ $ifNull: ["$discountPercentage", 0] }, 100] }] },
+    ],
+  };
+  return {
+    $round: [
+      { $add: [discounted, { $multiply: [discounted, { $divide: [{ $ifNull: ["$taxPercentage", 0] }, 100] }] }] },
+      2,
+    ],
+  };
+})();
+
+/**
+ * The price range asked for, as a condition on SHOWN_PRICE. Returns
+ * { error } when a bound is not a number, which is the caller's mistake (400),
+ * and {} when no range was asked for.
+ */
 const buildPriceFilter = (minPrice, maxPrice) => {
-  const priceFilter = {};
-  if (minPrice !== undefined && minPrice !== "") {
-    const min = Number(minPrice);
-    if (Number.isNaN(min)) throw new Error("minPrice must be a valid number");
-    priceFilter.$gte = min;
+  const bounds = [];
+  for (const [name, value, op] of [
+    ["minPrice", minPrice, "$gte"],
+    ["maxPrice", maxPrice, "$lte"],
+  ]) {
+    if (value === undefined || value === "") continue;
+    const number = typeof value === "string" ? Number(value) : NaN;
+    if (!Number.isFinite(number)) return { error: `${name} must be a number` };
+    bounds.push({ [op]: [SHOWN_PRICE, number] });
   }
-  if (maxPrice !== undefined && maxPrice !== "") {
-    const max = Number(maxPrice);
-    if (Number.isNaN(max)) throw new Error("maxPrice must be a valid number");
-    priceFilter.$lte = max;
-  }
-  return Object.keys(priceFilter).length ? priceFilter : undefined;
+  if (bounds.length === 0) return {};
+  return { expr: bounds.length === 1 ? bounds[0] : { $and: bounds } };
 };
+
+// Sorting by price is done on SHOWN_PRICE, in listProducts.
+const PRICE_SORTS = { price_asc: 1, price_desc: -1 };
 
 const buildSortOption = (sort) => {
   switch (sort) {
-    case "price_asc":
-      return { basePrice: 1 };
-    case "price_desc":
-      return { basePrice: -1 };
     case "popular":
       return { ratingsAverage: -1 };
     default:
@@ -172,6 +196,11 @@ export const listProducts = async (req, res, baseQuery = {}) => {
       sort = "latest",
     } = req.query;
 
+    const priceFilter = buildPriceFilter(minPrice, maxPrice);
+    if (priceFilter.error) {
+      return res.status(400).json({ success: false, message: priceFilter.error });
+    }
+
     const query = { ...baseQuery };
     // A repeated parameter arrives as an array; str() refuses anything but text.
     const searchText = str(search, { max: 100 });
@@ -221,17 +250,37 @@ export const listProducts = async (req, res, baseQuery = {}) => {
       query.categories = { $in: categoryIds };
     }
 
-    // price range
-    const priceFilter = buildPriceFilter(minPrice, maxPrice);
-    if (priceFilter) query.basePrice = priceFilter;
+    // price range, on the price shown to the shopper
+    if (priceFilter.expr) query.$expr = priceFilter.expr;
 
     // pagination & fetch
     const total = await Product.countDocuments(query);
-    const products = await Product.find(query)
-      .populate("categories") // or your populateFields
-      .sort(buildSortOption(sort))
-      .skip((pageNumber - 1) * pageSize)
-      .limit(pageSize);
+    const skip = (pageNumber - 1) * pageSize;
+    let products;
+    if (PRICE_SORTS[sort]) {
+      // A sort on a worked-out number needs an aggregation. It finds the ids
+      // of this page in order; the products themselves are then loaded as
+      // usual, so the answer looks exactly like the other sorts.
+      const page = await Product.aggregate([
+        { $match: Product.find(query).cast() },
+        { $addFields: { shownPrice: SHOWN_PRICE } },
+        { $sort: { shownPrice: PRICE_SORTS[sort], _id: 1 } },
+        { $skip: skip },
+        { $limit: pageSize },
+        { $project: { _id: 1 } },
+      ]);
+      const ids = page.map((p) => p._id);
+      // The ids already passed every filter, the demo-draft rule included.
+      const found = await Product.find({ _id: { $in: ids }, ...WITH_DEMO_DRAFTS }).populate("categories");
+      const byId = new Map(found.map((p) => [p._id.toString(), p]));
+      products = ids.map((id) => byId.get(id.toString())).filter(Boolean);
+    } else {
+      products = await Product.find(query)
+        .populate("categories") // or your populateFields
+        .sort(buildSortOption(sort))
+        .skip(skip)
+        .limit(pageSize);
+    }
 
     res.json({
       success: true,
